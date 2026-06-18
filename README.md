@@ -1,36 +1,59 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Character Supabase PoC
 
-## Getting Started
+Минимальный proof of concept на Next.js App Router для проверки схемы:
 
-First, run the development server:
+- один тестовый персонаж в Supabase Postgres;
+- текстовые поля и JSON metadata;
+- один image-файл и один audio-файл в Supabase Storage;
+- DB metadata по файлам;
+- revision-запись и audit log событие при каждом сохранении;
+- export всего тестового набора в один JSON backup-пакет;
+- restore из этого backup-пакета обратно в Postgres и Storage.
+
+## Supabase setup
+
+1. Создайте проект Supabase через Vercel Marketplace и подключите integration к Vercel project.
+2. В Supabase SQL Editor выполните [`supabase/schema.sql`](./supabase/schema.sql).
+3. Убедитесь, что в Vercel env есть:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Для локальной проверки положите эти же переменные в `.env.local`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Storage bucket `character-poc` приложение создаст само при первом сохранении.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Run locally
 
-## Learn More
+```bash
+npm install
+npm run dev
+```
 
-To learn more about Next.js, take a look at the following resources:
+Откройте [http://localhost:3000](http://localhost:3000).
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Проверка сценария
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+1. Заполните поля персонажа или оставьте значения по умолчанию.
+2. Выберите один image-файл и один audio-файл.
+3. Нажмите `Save to Supabase`.
+4. Проверьте блок `Current DB snapshot`: должны появиться character, files, revision и audit event.
+5. Нажмите `Export backup` и сохраните JSON-пакет.
+6. В Supabase можно удалить строки/файлы тестового персонажа для проверки restore.
+7. Выберите backup JSON в форме `Restore backup` и нажмите `Restore package`.
+8. Проверьте, что данные и файлы снова доступны в Supabase, а в audit log появилась запись `backup.restored`.
 
-## Deploy on Vercel
+## Структура
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+- `app/page.tsx` - один экран PoC с формами save/export/restore и текущим snapshot.
+- `app/actions.ts` - Server Actions для сохранения и restore.
+- `app/api/backup/route.ts` - Route Handler, который собирает и отдает backup JSON.
+- `lib/supabase-rest.ts` - минимальный HTTP-клиент для Supabase REST и Storage API.
+- `lib/backup.ts` - логика сохранения персонажа, backup и restore.
+- `supabase/schema.sql` - минимальная схема таблиц.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Ограничения PoC
+
+Это не production-слой авторизации. Все операции намеренно серверные и используют service role key, чтобы проверить архитектуру хранения и backup/restore на минимальном наборе данных.
