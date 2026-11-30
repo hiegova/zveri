@@ -1,14 +1,13 @@
 <!--
 Sync Impact Report
-- Version change: template/unratified → 1.0.0
-- Modified principles: all five core principle placeholders replaced with the
-  approved Zveri governance principles.
-- Added sections: Additional Constraints, Development Workflow, and the full
-  Zveri-specific engineering baseline from the owner-provided Notion source.
-- Removed sections: none; the Spec Kit scaffold was fully populated.
-- Follow-up TODOs: TODO(RATIFICATION_DATE) remains until the project owner
-  formally adopts this constitution; `AGENTS.md` still needs to reference this
-  file, and templates/checklists/CI should be aligned with the new baseline.
+- Version change: 1.0.0 → 1.0.0 (ratification metadata only; no semantic
+  principle changes).
+- Modified principles: none.
+- Added sections: none.
+- Removed sections: none.
+- Follow-up TODOs: no constitutional placeholders remain. Repository follow-up
+  remains to link this file from `AGENTS.md` and align templates, checklists
+  and CI with the ratified baseline.
 -->
 
 # Zveri Constitution
@@ -669,4 +668,4 @@ explicit server-side entry points.
   Notion document. Record the ratification date once adopted; do not inherit
   dates or unrelated follow-up items from the source project.
 
-**Version**: 1.0.0 | **Ratified**: TODO(RATIFICATION_DATE) | **Last Amended**: 2026-11-30
+**Version**: 1.0.0 | **Ratified**: 2026-11-30 | **Last Amended**: 2026-11-30
