@@ -6,14 +6,18 @@
 - текстовые поля и JSON metadata;
 - один image-файл и один audio-файл в Supabase Storage;
 - DB metadata по файлам;
+- просмотр image и воспроизведение audio через серверный proxy закрытого bucket;
 - revision-запись и audit log событие при каждом сохранении;
 - export всего тестового набора в один JSON backup-пакет;
 - restore из этого backup-пакета обратно в Postgres и Storage.
+- CLI upload/verify/download/restore через любой `rclone` remote, включая Google Drive.
 
 ## Supabase setup
 
 1. Создайте проект Supabase через Vercel Marketplace и подключите integration к Vercel project.
-2. В Supabase SQL Editor выполните [`supabase/schema.sql`](./supabase/schema.sql).
+2. Примените [`supabase/schema.sql`](./supabase/schema.sql) через Supabase SQL Editor
+   или локально командой `npm run db:apply-schema` при наличии
+   `POSTGRES_URL_NON_POOLING`.
 3. Убедитесь, что в Vercel env есть:
 
 ```bash
@@ -45,11 +49,39 @@ npm run dev
 7. Выберите backup JSON в форме `Restore backup` и нажмите `Restore package`.
 8. Проверьте, что данные и файлы снова доступны в Supabase, а в audit log появилась запись `backup.restored`.
 
+Для загрузки конкретных тестовых файлов через ту же серверную логику можно выполнить:
+
+```bash
+npm run media:seed -- /path/to/file.mp3 /path/to/file.jpg
+```
+
+Команда сохраняет MP3 и JPG в закрытый Supabase Storage и сверяет размеры и SHA-256
+с метаданными в `character_files`.
+
+## CLI backup в Google Drive
+
+Установите `rclone`, создайте remote с именем `gdrive` через `rclone config`, затем
+запустите:
+
+```bash
+npm run backup -- full --destination gdrive:zveri-backups
+npm run backup -- list --destination gdrive:zveri-backups
+npm run backup -- verify --source gdrive:zveri-backups/<backup-file>.json
+npm run backup -- restore --source gdrive:zveri-backups/<backup-file>.json
+```
+
+Команда `full` сначала строит пакет из Supabase, затем загружает его в Google Drive
+и выполняет `rclone check`. Команды `verify` и `restore` скачивают пакет, проверяют
+его JSON, размеры и SHA-256 каждого бинарного файла. Restore дополнительно перечитывает
+загруженные объекты из Storage и восстанавливает audit log, revisions, metadata и
+оригиналы image/audio.
+
 ## Структура
 
 - `app/page.tsx` - один экран PoC с формами save/export/restore и текущим snapshot.
 - `app/actions.ts` - Server Actions для сохранения и restore.
 - `app/api/backup/route.ts` - Route Handler, который собирает и отдает backup JSON.
+- `app/api/media/[kind]/route.ts` - Route Handler для выдачи текущего image/audio из закрытого Storage.
 - `lib/supabase-rest.ts` - минимальный HTTP-клиент для Supabase REST и Storage API.
 - `lib/backup.ts` - логика сохранения персонажа, backup и restore.
 - `supabase/schema.sql` - минимальная схема таблиц.

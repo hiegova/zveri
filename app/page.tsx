@@ -36,6 +36,8 @@ export default async function Home({
         null,
         2,
       );
+  const imageFile = bundle.files.find((file) => file.kind === "image");
+  const audioFile = bundle.files.find((file) => file.kind === "audio");
 
   return (
     <main className="min-h-screen bg-[#f6f3ee] text-[#1f2523]">
@@ -195,6 +197,41 @@ export default async function Home({
               <JsonBlock value={bundle.auditEvents} />
             </div>
           </div>
+        </section>
+
+        <section className="panel">
+          <div className="section-heading">
+            <h2>Media preview</h2>
+            <span>served from the private Storage bucket</span>
+          </div>
+          {imageFile || audioFile ? (
+            <div className="media-grid">
+              {imageFile ? (
+                <div>
+                  <h3>Image</h3>
+                  <img
+                    className="media-image"
+                    src="/api/media/image"
+                    alt={bundle.character?.name ?? "Character image"}
+                  />
+                  <p className="media-caption">{imageFile.original_name}</p>
+                </div>
+              ) : null}
+              {audioFile ? (
+                <div>
+                  <h3>Audio</h3>
+                  <audio controls preload="metadata" src="/api/media/audio">
+                    Your browser does not support audio playback.
+                  </audio>
+                  <p className="media-caption">{audioFile.original_name}</p>
+                </div>
+              ) : null}
+            </div>
+          ) : (
+            <p className="empty-state">
+              Save an image or audio file to verify private Storage delivery.
+            </p>
+          )}
         </section>
       </div>
     </main>

@@ -58,16 +58,40 @@ textarea {
 }
 
 .upload-grid,
-.snapshot-grid {
+.snapshot-grid,
+.media-grid {
   display: grid;
   gap: 18px;
 }
 
 @media (min-width: 760px) {
   .upload-grid,
-  .snapshot-grid {
+  .snapshot-grid,
+  .media-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
+}
+
+.media-image {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  border: 1px solid #e1dacf;
+  border-radius: 8px;
+  background: #f8f5ef;
+  object-fit: contain;
+}
+
+audio {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.media-caption,
+.empty-state {
+  margin-top: 10px;
+  color: #69736f;
+  font-size: 13px;
 }
 
 label {

@@ -109,9 +109,16 @@ export async function ensureStorageBucket() {
     body: JSON.stringify({ id: STORAGE_BUCKET, name: STORAGE_BUCKET, public: false }),
   });
 
-  if (!response.ok && response.status !== 409) {
+  if (!response.ok) {
     const text = await response.text();
-    throw new Error(text || "Could not create Supabase Storage bucket.");
+    const isDuplicate =
+      response.status === 409 ||
+      text.includes('"statusCode":"409"') ||
+      text.includes('"error":"Duplicate"');
+
+    if (!isDuplicate) {
+      throw new Error(text || "Could not create Supabase Storage bucket.");
+    }
   }
 }
 
