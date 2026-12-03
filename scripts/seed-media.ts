@@ -1,6 +1,8 @@
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { loadEnvConfig } from "@next/env";
+import { createCliComposition } from "@/src/composition/cli";
+import { assertSafeTarget } from "@/src/shared/config/target-guard";
 import {
   getCharacterBundle,
   saveCharacterFromForm,
@@ -13,6 +15,8 @@ const defaultAudioPath = "/Users/hiegova/Downloads/sample-15s.mp3";
 const defaultImagePath = "/Users/hiegova/Downloads/237-536x354.jpg";
 
 async function main() {
+  const config = createCliComposition();
+  assertSafeTarget(config.environment, config.target, "seed");
   const audioPath = process.argv[2] ?? defaultAudioPath;
   const imagePath = process.argv[3] ?? defaultImagePath;
   const [audioBytes, imageBytes] = await Promise.all([

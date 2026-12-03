@@ -15,14 +15,18 @@
 ## Supabase setup
 
 1. Создайте проект Supabase через Vercel Marketplace и подключите integration к Vercel project.
-2. Примените [`supabase/schema.sql`](./supabase/schema.sql) через Supabase SQL Editor
-   или локально командой `npm run db:apply-schema` при наличии
-   `POSTGRES_URL_NON_POOLING`.
+2. Примените versioned migrations из [`supabase/migrations`](./supabase/migrations)
+   локально командой `npm run db:apply-schema` при наличии typed CLI configuration.
+   [`supabase/schema.sql`](./supabase/schema.sql) — исторический PoC snapshot, не
+   единственный deploy step.
 3. Убедитесь, что в Vercel env есть:
 
 ```bash
 SUPABASE_URL=https://<project-ref>.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
+ZVERI_ENV=development
+ZVERI_TARGET=local-dev
+POSTGRES_URL_NON_POOLING=postgres://<...>
 ```
 
 Для локальной проверки положите эти же переменные в `.env.local`.
@@ -88,4 +92,7 @@ npm run backup -- restore --source gdrive:zveri-backups/<backup-file>.json
 
 ## Ограничения PoC
 
-Это не production-слой авторизации. Все операции намеренно серверные и используют service role key, чтобы проверить архитектуру хранения и backup/restore на минимальном наборе данных.
+Foundation routes fail closed without an identity adapter. Service-role credentials
+remain server-only; destructive CLI operations require an explicit target and are
+blocked on production by default. Local Constitution and the feature contracts are
+the canonical source for the foundation behavior.

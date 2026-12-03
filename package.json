@@ -7,6 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --import tsx --test tests/*/*.test.ts tests/*/*.spec.ts",
+    "check:architecture": "tsx scripts/check-architecture.ts",
     "media:seed": "tsx scripts/seed-media.ts",
     "backup": "tsx scripts/backup.ts",
     "db:apply-schema": "tsx scripts/apply-schema.ts"
@@ -14,7 +16,8 @@
   "dependencies": {
     "next": "16.2.4",
     "react": "19.2.4",
-    "react-dom": "19.2.4"
+    "react-dom": "19.2.4",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

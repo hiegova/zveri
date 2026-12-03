@@ -3,15 +3,15 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { loadEnvConfig } from "@next/env";
-import {
-  createBackupPackage,
-  restoreBackupPackage,
-  verifyRestoredPackage,
-  verifyBackupPackage,
-} from "@/lib/backup";
+import { createCliComposition } from "@/src/composition/cli";
+import { assertSafeTarget } from "@/src/shared/config/target-guard";
+import { createBackupComposition } from "@/src/composition/backup";
 import type { BackupPackage } from "@/lib/types";
+import { DomainError } from "@/src/shared/errors/domain-error";
 
 loadEnvConfig(process.cwd());
+
+const backupUseCases = createBackupComposition();
 
 type Command = "full" | "verify" | "restore" | "list";
 
@@ -126,7 +126,7 @@ async function readRemotePackage(source: string) {
 
   try {
     const backup = JSON.parse(await readFile(localPath, "utf8")) as BackupPackage;
-    verifyBackupPackage(backup);
+    backupUseCases.verify(backup);
     return { backup, tempDirectory };
   } catch (error) {
     await rm(tempDirectory, { recursive: true, force: true });
@@ -135,7 +135,7 @@ async function readRemotePackage(source: string) {
 }
 
 async function runFull(destination: string, output?: string) {
-  const backup = await createBackupPackage();
+  const backup = await backupUseCases.create();
   const filename = `character-backup-${backup.character.slug}-${backup.exportedAt
     .slice(0, 19)
     .replaceAll(":", "-")}.json`;
@@ -211,8 +211,8 @@ async function runRestore(source: string) {
   const { backup, tempDirectory } = await readRemotePackage(source);
 
   try {
-    await restoreBackupPackage(backup);
-    await verifyRestoredPackage(backup);
+    await backupUseCases.restore(backup);
+    await backupUseCases.verifyRestored(backup);
   } finally {
     await rm(tempDirectory, { recursive: true, force: true });
   }
@@ -244,6 +244,7 @@ async function runRestore(source: string) {
 
 async function main() {
   const { command, values } = parseArgs(process.argv.slice(2));
+  const config = createCliComposition();
 
   if (command === "full") {
     await runFull(required(values, "destination"), values.get("output"));
@@ -256,6 +257,7 @@ async function main() {
   }
 
   if (command === "restore") {
+    assertSafeTarget(config.environment, config.target, "restore");
     await runRestore(required(values, "source"));
     return;
   }
@@ -264,6 +266,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  console.error(error instanceof Error ? error.message : error);
+  console.error(error instanceof DomainError ? error.safeDetail : "Backup operation failed.");
   process.exitCode = 1;
 });

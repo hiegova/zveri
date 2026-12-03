@@ -1,3 +1,7 @@
+import "server-only";
+
+import { getServerConfig } from "@/src/shared/config";
+import { DomainError } from "@/src/shared/errors/domain-error";
 import { STORAGE_BUCKET } from "./types";
 
 type SupabaseConfig = {
@@ -6,28 +10,8 @@ type SupabaseConfig = {
 };
 
 function readSupabaseConfig(): SupabaseConfig {
-  const url =
-    process.env.SUPABASE_URL ??
-    process.env.NEXT_PUBLIC_SUPABASE_URL ??
-    process.env.POSTGRES_URL_NON_POOLING;
-  const key =
-    process.env.SUPABASE_SERVICE_ROLE_KEY ??
-    process.env.SUPABASE_SERVICE_KEY ??
-    process.env.NEXT_PRIVATE_SUPABASE_SERVICE_ROLE_KEY;
-
-  if (!url || !url.startsWith("http")) {
-    throw new Error(
-      "Supabase URL is missing. Set SUPABASE_URL or NEXT_PUBLIC_SUPABASE_URL.",
-    );
-  }
-
-  if (!key) {
-    throw new Error(
-      "Supabase service role key is missing. Set SUPABASE_SERVICE_ROLE_KEY in Vercel/local env.",
-    );
-  }
-
-  return { url: url.replace(/\/$/, ""), key };
+  const config = getServerConfig();
+  return { url: config.supabaseUrl.toString().replace(/\/$/, ""), key: config.serviceRoleKey };
 }
 
 function headers(extra?: HeadersInit) {
@@ -44,7 +28,9 @@ async function parseResponse<T>(response: Response): Promise<T> {
   const text = await response.text();
 
   if (!response.ok) {
-    throw new Error(text || `${response.status} ${response.statusText}`);
+    throw new DomainError("dependency_unavailable", "The data service did not complete the request.", {
+      cause: new Error(`${response.status} ${response.statusText}: ${text.slice(0, 512)}`),
+    });
   }
 
   return text ? (JSON.parse(text) as T) : (undefined as T);
@@ -77,6 +63,16 @@ export async function restInsert<T>(
     body: JSON.stringify(body),
   });
 
+  return parseResponse<T[]>(response);
+}
+
+export async function restPatch<T>(table: string, query: string, body: unknown): Promise<T[]> {
+  const { url } = readSupabaseConfig();
+  const response = await fetch(`${url}/rest/v1/${table}${query}`, {
+    method: "PATCH",
+    headers: headers({ "Content-Type": "application/json", Prefer: "return=representation" }),
+    body: JSON.stringify(body),
+  });
   return parseResponse<T[]>(response);
 }
 
@@ -117,7 +113,7 @@ export async function ensureStorageBucket() {
       text.includes('"error":"Duplicate"');
 
     if (!isDuplicate) {
-      throw new Error(text || "Could not create Supabase Storage bucket.");
+      throw new DomainError("dependency_unavailable", "Storage bucket could not be prepared.", { cause: new Error(text.slice(0, 512)) });
     }
   }
 }
@@ -143,7 +139,7 @@ export async function uploadStorageObject(
 
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(text || `Could not upload ${path}.`);
+    throw new DomainError("dependency_unavailable", "Storage upload did not complete.", { cause: new Error(`${path}: ${text.slice(0, 512)}`) });
   }
 }
 
@@ -159,7 +155,7 @@ export async function downloadStorageObject(bucket: string, path: string) {
 
   if (!response.ok) {
     const text = await response.text();
-    throw new Error(text || `Could not download ${path}.`);
+    throw new DomainError("dependency_unavailable", "Storage download did not complete.", { cause: new Error(`${path}: ${text.slice(0, 512)}`) });
   }
 
   return response;
