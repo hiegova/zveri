@@ -1,1 +1,1 @@
-export type { CliConfig, PublicConfig, RegistrationPolicy, Secret, ServerConfig, TargetIdentity } from "./contracts";
+export type { CliConfig, DomainLimits, PublicConfig, RegistrationPolicy, Secret, ServerConfig, TargetIdentity } from "./contracts";

@@ -1,0 +1,15 @@
+{
+  "fixtureVersion": "wp-003-v1",
+  "users": [
+    { "subject": "wp003-user-a", "email": "wp003-user-a@example.invalid" },
+    { "subject": "wp003-user-b", "email": "wp003-user-b@example.invalid" }
+  ],
+  "workspaces": [
+    { "id": "00000000-0000-4000-8000-000000000001", "name": "WP-003 Workspace A", "owner": "wp003-user-a" },
+    { "id": "00000000-0000-4000-8000-000000000002", "name": "WP-003 Workspace B", "owner": "wp003-user-b" }
+  ],
+  "media": [
+    { "workspaceId": "00000000-0000-4000-8000-000000000001", "objectKey": "wp-003-v1/workspace-a/synthetic-image.txt", "contentType": "text/plain" },
+    { "workspaceId": "00000000-0000-4000-8000-000000000002", "objectKey": "wp-003-v1/workspace-b/synthetic-image.txt", "contentType": "text/plain" }
+  ]
+}

@@ -3,7 +3,6 @@ import "server-only";
 import { createHash } from "node:crypto";
 import {
   CHARACTER_SLUG,
-  STORAGE_BUCKET,
   type AuditLogEvent,
   type BackupPackage,
   type Character,
@@ -86,7 +85,7 @@ export async function getCharacterFile(
 }
 
 export async function saveCharacterFromForm(formData: FormData) {
-  await ensureStorageBucket();
+  const storageBucket = await ensureStorageBucket();
 
   const name = String(formData.get("name") || "Test Character");
   const summary = String(formData.get("summary") || "");
@@ -121,7 +120,7 @@ export async function saveCharacterFromForm(formData: FormData) {
     const contentType = file.type || "application/octet-stream";
 
     await uploadStorageObject(
-      STORAGE_BUCKET,
+      storageBucket,
       storagePath,
       new Blob([buffer], { type: contentType }),
       contentType,
@@ -132,7 +131,7 @@ export async function saveCharacterFromForm(formData: FormData) {
       {
         character_id: character.id,
         kind,
-        bucket: STORAGE_BUCKET,
+        bucket: storageBucket,
         storage_path: storagePath,
         original_name: file.name,
         content_type: contentType,

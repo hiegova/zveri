@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { loadEnvConfig } from "@next/env";
 import { Client } from "pg";
 import { createCliComposition } from "@/src/composition/cli";
-import { assertSafeTarget } from "@/src/shared/config/target-guard";
+import { assertTargetGuard } from "@/src/shared/config/target-guard";
 
 loadEnvConfig(process.cwd());
 
@@ -36,7 +36,12 @@ export async function applyMigrations(client: Client, directory = "supabase/migr
 
 async function main() {
   const config = createCliComposition();
-  assertSafeTarget(config.environment, config.target, "migration");
+  assertTargetGuard({
+    operation: "migration",
+    requestedEnvironment: config.environment,
+    expectedTargetFingerprint: config.expectedTargetFingerprint,
+    observedTargetFingerprint: config.target,
+  });
   const connectionUrl = new URL(config.postgresUrlNonPooling);
   connectionUrl.searchParams.delete("sslmode");
   connectionUrl.searchParams.delete("uselibpqcompat");

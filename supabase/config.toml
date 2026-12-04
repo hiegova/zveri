@@ -1,0 +1,17 @@
+# Local-only Supabase CLI configuration for WP-003 Ephemeral Testing.
+project_id = "zveri"
+
+[api]
+enabled = true
+port = 54321
+
+[db]
+port = 54322
+
+[db.seed]
+enabled = true
+sql_paths = ["./fixtures/seed.sql"]
+
+[storage]
+enabled = true
+file_size_limit = "50MiB"

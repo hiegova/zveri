@@ -1,0 +1,26 @@
+name: WP-003 quota policy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Run repository-local quota policy checks
+        run: npm test -- --test-name-pattern='quota policy'
+      - name: Run target-safe quota decision check
+        run: npm run verify:environment -- --environment development --operation migration --target quota-policy --usage-percent 0
+      - name: Provider usage collection status
+        run: |
+          echo "Provider usage APIs are not queried automatically by this workflow."
+          echo "Update docs/verification/wp-003-quota.md with dated, redacted provider evidence."

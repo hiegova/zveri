@@ -1,0 +1,33 @@
+name: WP-003 ephemeral verification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    if: ${{ vars.SUPABASE_EPHEMERAL_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      ZVERI_ENV: testing
+      ZVERI_TARGET: ${{ secrets.SUPABASE_EPHEMERAL_TARGET }}
+      ZVERI_EXPECTED_TARGET: ${{ secrets.SUPABASE_EPHEMERAL_TARGET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run ephemeral:plan
+      - name: Execute local Supabase lifecycle when explicitly enabled
+        if: ${{ vars.SUPABASE_EPHEMERAL_EXECUTE == 'true' }}
+        run: npm run ephemeral:plan -- --execute
+      - name: Record unavailable live provider prerequisite
+        if: ${{ vars.SUPABASE_EPHEMERAL_EXECUTE != 'true' }}
+        run: |
+          echo "Supabase CLI/Docker execution is disabled until explicit runner provisioning."
+          echo "Until that prerequisite is approved, this workflow is a target-safe plan only."

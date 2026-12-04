@@ -1,5 +1,4 @@
 export const CHARACTER_SLUG = "test-character";
-export const STORAGE_BUCKET = "character-poc";
 
 export type JsonValue =
   | string

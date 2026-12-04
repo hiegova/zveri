@@ -2,7 +2,6 @@ import "server-only";
 
 import { getServerConfig } from "@/src/shared/config";
 import { DomainError } from "@/src/shared/errors/domain-error";
-import { STORAGE_BUCKET } from "./types";
 
 type SupabaseConfig = {
   url: string;
@@ -98,24 +97,23 @@ export async function restUpsert<T>(
 }
 
 export async function ensureStorageBucket() {
-  const { url } = readSupabaseConfig();
-  const response = await fetch(`${url}/storage/v1/bucket`, {
-    method: "POST",
-    headers: headers({ "Content-Type": "application/json" }),
-    body: JSON.stringify({ id: STORAGE_BUCKET, name: STORAGE_BUCKET, public: false }),
+  const config = getServerConfig();
+  const url = config.supabaseUrl.toString().replace(/\/$/, "");
+  const response = await fetch(`${url}/storage/v1/bucket/${encodeURIComponent(config.storageBucket)}`, {
+    headers: headers(),
+    cache: "no-store",
   });
 
   if (!response.ok) {
     const text = await response.text();
-    const isDuplicate =
-      response.status === 409 ||
-      text.includes('"statusCode":"409"') ||
-      text.includes('"error":"Duplicate"');
-
-    if (!isDuplicate) {
-      throw new DomainError("dependency_unavailable", "Storage bucket could not be prepared.", { cause: new Error(text.slice(0, 512)) });
-    }
+    throw new DomainError("dependency_unavailable", "Protected Storage bucket could not be verified.", { cause: new Error(`${response.status}: ${text.slice(0, 512)}`) });
   }
+
+  const bucket = (await response.json()) as { id?: string; name?: string; public?: boolean };
+  if (bucket.public !== false || (bucket.id && bucket.id !== config.storageBucket)) {
+    throw new DomainError("configuration_invalid", "Protected Storage bucket must be private and match the configured identity.");
+  }
+  return config.storageBucket;
 }
 
 export async function uploadStorageObject(

@@ -19,10 +19,39 @@ function required(env: Env, name: string): string {
   return value;
 }
 
+function identifier(env: Env, name: string, requiredValue = false): string | undefined {
+  const value = env[name]?.trim();
+  if (!value) {
+    if (requiredValue) {
+      throw new DomainError("configuration_invalid", `Missing required configuration: ${name}.`);
+    }
+    return undefined;
+  }
+  if (!/^[a-zA-Z0-9._-]+$/.test(value)) {
+    throw new DomainError("configuration_invalid", `${name} must be a safe identifier.`);
+  }
+  return value;
+}
+
+function positiveInteger(env: Env, name: string): number | undefined {
+  const value = env[name]?.trim();
+  if (!value) {
+    return undefined;
+  }
+  if (!/^\d+$/.test(value)) {
+    throw new DomainError("configuration_invalid", `${name} must be a positive integer.`);
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    throw new DomainError("configuration_invalid", `${name} must be a positive integer.`);
+  }
+  return parsed;
+}
+
 function environment(env: Env): Environment {
   const value = env.ZVERI_ENV;
-  if (value !== "development" && value !== "test" && value !== "production") {
-    throw new DomainError("configuration_invalid", "ZVERI_ENV must be development, test or production.");
+  if (value !== "development" && value !== "test" && value !== "testing" && value !== "production" && value !== "preview") {
+    throw new DomainError("configuration_invalid", "ZVERI_ENV must be development, test, testing, production or preview.");
   }
   return value;
 }
@@ -45,11 +74,23 @@ function registrationPolicy(env: Env): RegistrationPolicy {
 }
 
 export function parseServerConfig(env: Env): ServerConfig {
+  const parsedEnvironment = environment(env);
+  if (parsedEnvironment === "preview") {
+    throw new DomainError("configuration_invalid", "Preview environment is disabled until independent non-production Supabase is verified.");
+  }
   return {
-    environment: environment(env),
+    environment: parsedEnvironment,
     supabaseUrl: url(env, "SUPABASE_URL"),
     serviceRoleKey: required(env, "SUPABASE_SERVICE_ROLE_KEY") as Secret,
+    storageBucket: identifier(env, "SUPABASE_STORAGE_BUCKET", true) as string,
+    supabaseProjectRef: identifier(env, "SUPABASE_PROJECT_REF"),
+    supabaseRegion: identifier(env, "SUPABASE_REGION"),
+    supabaseAuthRef: identifier(env, "SUPABASE_AUTH_REF"),
     registrationPolicy: registrationPolicy(env),
+    domainLimits: {
+      maxUploadBytes: positiveInteger(env, "ZVERI_MAX_UPLOAD_BYTES"),
+      maxPageSize: positiveInteger(env, "ZVERI_MAX_PAGE_SIZE"),
+    },
   };
 }
 
@@ -64,6 +105,7 @@ export function parseCliConfig(env: Env): CliConfig {
     ...server,
     target: required(env, "ZVERI_TARGET") as TargetIdentity,
     postgresUrlNonPooling: required(env, "POSTGRES_URL_NON_POOLING") as Secret,
+    expectedTargetFingerprint: env.ZVERI_EXPECTED_TARGET?.trim() as TargetIdentity | undefined,
     legacyWorkspaceId,
     legacyIdentitySubject,
   };

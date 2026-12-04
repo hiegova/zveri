@@ -4,7 +4,7 @@ import { basename, dirname, join, resolve } from "node:path";
 import { spawn } from "node:child_process";
 import { loadEnvConfig } from "@next/env";
 import { createCliComposition } from "@/src/composition/cli";
-import { assertSafeTarget } from "@/src/shared/config/target-guard";
+import { assertTargetGuard } from "@/src/shared/config/target-guard";
 import { createBackupComposition } from "@/src/composition/backup";
 import type { BackupPackage } from "@/lib/types";
 import { DomainError } from "@/src/shared/errors/domain-error";
@@ -257,7 +257,12 @@ async function main() {
   }
 
   if (command === "restore") {
-    assertSafeTarget(config.environment, config.target, "restore");
+    assertTargetGuard({
+      operation: "restore",
+      requestedEnvironment: config.environment,
+      expectedTargetFingerprint: config.expectedTargetFingerprint,
+      observedTargetFingerprint: config.target,
+    });
     await runRestore(required(values, "source"));
     return;
   }

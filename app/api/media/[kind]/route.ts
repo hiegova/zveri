@@ -1,6 +1,8 @@
 import { getCharacterFile } from "@/lib/backup";
 import { downloadStorageObject } from "@/lib/supabase-rest";
 import type { CharacterFile } from "@/lib/types";
+import { createServerComposition } from "@/src/composition/server";
+import { requireRequestContext } from "@/src/shared/application/request-context";
 import { problemResponse, requestIdFrom } from "@/src/shared/errors/problem-details";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +21,9 @@ export async function GET(
     if (!allowedKinds.has(kind as CharacterFile["kind"])) {
       return Response.json({ error: "Unsupported media kind." }, { status: 404, headers: { "X-Request-ID": requestId } });
     }
+
+    const composition = createServerComposition();
+    await requireRequestContext(request, composition.auth);
 
     const file = await getCharacterFile(kind as CharacterFile["kind"]);
 

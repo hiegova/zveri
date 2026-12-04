@@ -5,6 +5,7 @@ import { parseCliConfig, parsePublicConfig, parseServerConfig } from "./schema";
 export { parseCliConfig, parsePublicConfig, parseServerConfig } from "./schema";
 export type {
   CliConfig,
+  DomainLimits,
   PublicConfig,
   RegistrationPolicy,
   Secret,

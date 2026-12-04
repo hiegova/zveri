@@ -7,14 +7,18 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test tests/*/*.test.ts tests/*/*.spec.ts",
     "check:architecture": "tsx scripts/check-architecture.ts",
+    "verify:environment": "tsx scripts/verify-environment.ts",
+    "ephemeral:plan": "tsx scripts/ephemeral-test.ts",
+    "audit:dependency-gate": "tsx scripts/verify-dependency-gate.ts",
     "media:seed": "tsx scripts/seed-media.ts",
     "backup": "tsx scripts/backup.ts",
     "db:apply-schema": "tsx scripts/apply-schema.ts"
   },
   "dependencies": {
-    "next": "16.2.4",
+    "next": "16.5.0",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "server-only": "^0.0.1"
@@ -26,7 +30,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "16.2.4",
+    "eslint-config-next": "16.5.0",
     "pg": "^8.23.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",

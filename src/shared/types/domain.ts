@@ -5,7 +5,8 @@ export type JsonValue =
   | JsonValue[]
   | { [key: string]: JsonValue };
 
-export type Environment = "development" | "test" | "production";
+/** Runtime environments. `test` remains a compatibility alias for existing callers. */
+export type Environment = "development" | "test" | "testing" | "production" | "preview";
 
 export type WorkspaceId = string & { readonly __brand: "WorkspaceId" };
 export type CharacterId = string & { readonly __brand: "CharacterId" };

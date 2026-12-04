@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { loadEnvConfig } from "@next/env";
 import { createCliComposition } from "@/src/composition/cli";
-import { assertSafeTarget } from "@/src/shared/config/target-guard";
+import { assertTargetGuard } from "@/src/shared/config/target-guard";
 import {
   getCharacterBundle,
   saveCharacterFromForm,
@@ -16,7 +16,12 @@ const defaultImagePath = "/Users/hiegova/Downloads/237-536x354.jpg";
 
 async function main() {
   const config = createCliComposition();
-  assertSafeTarget(config.environment, config.target, "seed");
+  assertTargetGuard({
+    operation: "seed",
+    requestedEnvironment: config.environment,
+    expectedTargetFingerprint: config.expectedTargetFingerprint,
+    observedTargetFingerprint: config.target,
+  });
   const audioPath = process.argv[2] ?? defaultAudioPath;
   const imagePath = process.argv[3] ?? defaultImagePath;
   const [audioBytes, imageBytes] = await Promise.all([

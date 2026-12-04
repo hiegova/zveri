@@ -31,7 +31,7 @@ POSTGRES_URL_NON_POOLING=postgres://<...>
 
 Для локальной проверки положите эти же переменные в `.env.local`.
 
-Storage bucket `character-poc` приложение создаст само при первом сохранении.
+Storage bucket `character-poc` должен быть заранее создан как private resource; приложение только проверяет его identity/privacy и не создаёт дубликаты автоматически.
 
 ## Run locally
 
