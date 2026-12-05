@@ -1,5 +1,7 @@
 # WP-003 Dependency verification
 
+Полный отчёт для owner acceptance: [wp-003-dependency-security-audit-report.md](wp-003-dependency-security-audit-report.md).
+
 ## Текущее состояние
 
 Проверены production-only и full audits текущего `package-lock.json`; применена только безопасная non-force remediation, `npm audit fix --force` не запускался.
@@ -12,6 +14,8 @@
 | full, after compatible update | 1 | 4 | 7 | 1 | `review` — all findings are development-only |
 
 Текущая gate блокирует public deployment при applicable `critical`/`high` или `reachable-unknown`. Dev-only findings остаются в inventory и не подавляются молча. Safe updates выполняются только после advisory/path/applicability triage и с повторным typecheck, lint, test, architecture check и build.
+
+После запуска изолированного local Supabase target повторная проверка `SUPABASE_E2E_ENABLED=true ... npm test` дала `48/48` passed, `0` skipped. Полный per-finding applicability/remediation analysis для оставшихся 13 development-only findings находится в [полном отчёте](wp-003-dependency-security-audit-report.md).
 
 Применены только non-force updates: `next 16.2.4 → 16.5.0`, matching `eslint-config-next 16.2.4 → 16.5.0`, `postcss 8.4.31 → 8.5.23`, `sharp 0.34.5 → 0.35.6`, а также ранее безопасные `baseline-browser-mapping 2.10.20 → 2.11.42`, `nanoid 3.3.11 → 3.3.20`, `source-map-js 1.2.1 → 1.3.0`. `npm audit --omit=dev` теперь возвращает `0 vulnerabilities`; полный audit оставляет только development-only findings. `npm audit fix --force` не запускался.
 

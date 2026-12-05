@@ -1,34 +1,49 @@
 # WP-003 Ephemeral verification
 
-`supabase/fixtures/manifest.json` и `supabase/fixtures/seed.sql` содержат только synthetic users, два Workspaces и bounded fixture version `wp-003-v1`. `scripts/ephemeral-test.ts` формирует per-run namespace и прогоняет target guard до seed.
+`supabase/fixtures/manifest.json` и `supabase/fixtures/seed.sql` содержат только synthetic users, два Workspaces и bounded fixture version `wp-003-v1`. Локальный run использовал target `supabase:testing:local-zveri`; Development и Production targets не использовались.
 
-## Evidence
+## Evidence — 2026-12-04
 
 | Check | Result | Evidence |
 |---|---|---|
 | Supabase CLI discovery | pass | `npx --yes supabase --version` → `3.5.0` |
 | Docker discovery | pass | Docker server responded with version `29.4.1` |
-| Local Supabase start | blocked | `npx --yes supabase start` reached image pull/init, then PostgreSQL failed with `No space left on device` while creating `/var/lib/postgresql/data/pg_wal`; CLI stopped the failed stack |
-| Local migration, fixture, RLS and Storage checks | blocked | database never became healthy, so no live SQL evidence was claimed |
-| Parallel target and cancellation cleanup | blocked | no healthy ephemeral target was available for execution |
-| Cloud ephemeral target | not-run | no separately approved target or cloud provisioning authority exists |
+| Docker effective disk limit | pass | Container filesystem reported `102.1G` total, `40.0G` available after image pulls; this is consistent with the owner-reported 104 GB decimal limit. |
+| Docker settings cross-check | discrepancy recorded | Read-only `settings.json` still reports `diskSizeMiB=61035`; the runtime filesystem is the authoritative applied limit for this Docker context. |
+| Target identity | pass | `ZVERI_ENV=testing`, `ZVERI_TARGET=ZVERI_EXPECTED_TARGET=supabase:testing:local-zveri`; target guard decision `allow`. |
+| Local Supabase start | pass | `supabase start` completed after an explicit local-only preflight of the synthetic private `character-poc` bucket; no cloud target was contacted. |
+| Migrations | pass | Four versioned migrations applied; `supabase migration list` reported all local versions aligned. |
+| Fixtures/seed | pass | CLI reported `Seeding data from supabase/fixtures/seed.sql`; REST smoke found two synthetic Workspaces: `WP-003 Workspace A/B`. |
+| Database lint | pass | `supabase db lint --fail-on error` → `No schema errors found`. |
+| Storage SQL harness | pass | Read-only checks returned `storage_schema_exists=true` and `protected_bucket_is_private=true`. The CLI cannot execute the two-statement file as one prepared statement, so the two statements were run separately without mutation. |
+| Safe smoke | pass | Local REST endpoint returned HTTP `200`; Storage bucket metadata returned HTTP `200`, `id=character-poc`, `public=false`, `file_size_limit=52428800`. |
+| Previously skipped integration tests | pass | `SUPABASE_E2E_ENABLED=true ... npm test` → 48 total, 48 passed, 0 failed, 0 skipped. |
+| Project-scoped cleanup | pass | Before: 12 `supabase_*_zveri` containers and 21 other-project containers. After `supabase stop --project-id zveri --no-backup`: 0 and 21 respectively. No other-project resources were removed. |
+| Cloud ephemeral target | not-run | No cloud target or provisioning authority was used. |
+
+## Local preflight and lifecycle boundary
+
+Migration `20261204000100_infrastructure_boundaries.sql` intentionally refuses to auto-create or accept a missing/public `character-poc` bucket. For this disposable local target, the bucket was prepared explicitly inside the local Supabase database before migration application, with `public=false` and the configured 50 MiB limit. This was not a production/provider mutation and did not weaken the migration guard.
+
+The repository lifecycle function in `scripts/ephemeral-test.ts` still calls `supabase start` before it has a local bucket-preflight hook. Therefore the manual lifecycle is green, while the reusable harness remains partial until that preflight is represented explicitly. The harness also does not yet execute two concurrent fixed-port targets; parallel-target evidence remains open. This is recorded as an implementation gap, not as a successful parallel-isolation claim.
 
 ## Docker resource diagnosis
 
-Read-only diagnostics on 2026-12-04:
+Read-only diagnostics after the run:
 
 | Resource | Observation |
 |---|---|
-| Host filesystem `/` | 110 GiB available |
+| Container filesystem limit | `102.1G` total, `56.8G` used, `40.0G` available, `59%` used |
 | Docker root | `/var/lib/docker` |
-| Docker Desktop configured disk limit | `61035 MiB` from local read-only settings, approximately `59.6 GiB` / displayed as about `60 GiB` |
-| Images | 35.57 GiB total; 20.96 GiB reported reclaimable |
+| Images | 40.98 GiB total; 26.16 GiB reported reclaimable |
 | Local volumes | 6.677 GiB total; 6.384 GiB reported reclaimable |
 | Build cache | 27.68 GiB total; 3.142 GiB reported reclaimable |
-| Containers | 3 active containers from other projects; no Supabase container remained |
+| Containers | 21 stopped containers remain; no Supabase container remains after cleanup |
 
-Preferred unblock path: increase Docker Desktop's VM/disk allocation, which preserves all existing projects and volumes. Alternative path requires owner review of the named inactive containers/images/volumes and an explicit allowlist; do not run broad `docker system prune`, `docker volume prune` or delete another project's volume. The Supabase images pulled by this attempt were removed explicitly; no broad Docker cleanup was run.
+Supabase images were pulled as part of the approved local run. No broad prune, foreign volume deletion, container deletion or resource cleanup was performed. The only destructive operation was project-scoped `supabase stop --project-id zveri --no-backup` for the disposable local target.
 
-Recommended allocation: at least 80 GiB, preferably 100 GiB, based on the current approximately 60 GiB limit, observed 35.57 GiB image store plus 27.68 GiB build cache and Supabase headroom. No foreign Docker resources were deleted.
+## Remaining lifecycle evidence
 
-After the owner-approved resource change, retry `npx --yes supabase start`, verify that the local project is healthy, then run `npm run ephemeral:plan` followed by the explicitly enabled lifecycle. Workflow `.github/workflows/wp-003-ephemeral.yml` remains disabled by default through `SUPABASE_EPHEMERAL_ENABLED`/`SUPABASE_EPHEMERAL_EXECUTE` and never creates a cloud target automatically.
+- Parallel target/isolation: `not-run`; `supabase/config.toml` uses fixed ports `54321/54322`, and switching to the experimental multi-project stack was not authorized.
+- Two-user/two-Workspace RLS and user Storage authorization: downstream ZV-19/ZV-70 evidence, not a WP-003 implementation claim.
+- Production/provider inventory: `not-run` pending read-only Supabase/Vercel/GitHub access; no provider credentials or permanent tokens were created.

@@ -24,12 +24,15 @@
 ```bash
 SUPABASE_URL=https://<project-ref>.supabase.co
 SUPABASE_SERVICE_ROLE_KEY=<service-role-key>
-ZVERI_ENV=development
-ZVERI_TARGET=local-dev
+SUPABASE_STORAGE_BUCKET=character-poc
+SUPABASE_PROJECT_REF=<project-ref>
+SUPABASE_REGION=<region>
+SUPABASE_AUTH_REF=<auth-reference>
+ZVERI_ENV=production
 POSTGRES_URL_NON_POOLING=postgres://<...>
 ```
 
-Для локальной проверки положите эти же переменные в `.env.local`.
+Для локальной проверки используйте отдельные development/testing values из [`.env.example`](./.env.example); не копируйте production credentials в `.env.local`.
 
 Storage bucket `character-poc` должен быть заранее создан как private resource; приложение только проверяет его identity/privacy и не создаёт дубликаты автоматически.
 

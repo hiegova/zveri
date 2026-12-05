@@ -22,11 +22,14 @@
 
 ## Ограничения текущего запуска
 
-Supabase CLI доступен (`3.5.0`), Docker отвечает (`29.4.1`), но локальный `supabase start` заблокирован нехваткой места в Docker при инициализации PostgreSQL (`No space left on device`). Read-only Docker Desktop settings показывают `diskSizeMiB=61035` (примерно 59.6 GiB / около 60 GiB); рекомендуется увеличить лимит до минимум 80 GiB, предпочтительно 100 GiB. Cloud или production targets не использовались. Поэтому реальные migration/smoke/cleanup checks отмечаются `blocked`/`not-run`, а не `pass`. Live inventory выполняется только после принятия `ZV-22` и read-only provider access.
+Supabase CLI доступен (`3.5.0`), Docker отвечает (`29.4.1`), а фактический runtime disk limit подтверждён из контейнера: `102.1G` total, что соответствует заявленным 104 GB decimal. Локальный Docker Desktop `settings.json` всё ещё показывает старое `diskSizeMiB=61035`; это зафиксировано как UI/config discrepancy, но не мешает текущему Docker context.
+
+Локальный isolated target `supabase:testing:local-zveri` прошёл start, migrations, seed, database lint, smoke, ранее skipped integration tests и project-scoped cleanup. Для прохождения намеренной private-bucket guard перед миграциями был создан только synthetic local `character-poc`; внешние provider targets не использовались. Parallel fixed-port target и live provider inventory остаются `not-run`; live inventory выполняется только после принятия `ZV-22` и read-only provider access.
 
 ## Evidence
 
 - [Storage verification](verification/wp-003-storage.md)
+- [Provider inventory](verification/wp-003-provider-inventory.md)
 - [Ephemeral verification](verification/wp-003-ephemeral.md)
 - [Secrets verification](verification/wp-003-secrets.md)
 - [Quota verification](verification/wp-003-quota.md)
@@ -35,4 +38,4 @@ Supabase CLI доступен (`3.5.0`), Docker отвечает (`29.4.1`), н�
 
 ## Convergence status
 
-После implement pass выполнены `analyze` и read-only `converge`. Набор Spec Kit сохранён ровно из 58 технических задач; typed WP-002 contract подготовлен, но ZV-22 не переведена в `Done`. T053/T054 и связанные T018/T024 reclassified как deferred cross-package work: Auth/Identity/tenant/RLS принадлежат WP-004, а media authorization/Storage policies — WP-005. Открыты T006/T052, T015–T018, T024, T051, T053/T054, T055 и T058: Jira/owner acceptance, provider evidence, final review и live ephemeral checks; T018/T024/T053/T054 не являются WP-003 blockers. T056/T057 выполнены; документы разделяют implemented, `not-run`, `blocked` и deferred claims.
+После implement pass выполнены `analyze` и read-only `converge`. Набор Spec Kit сохранён ровно из 58 технических задач; typed WP-002 contract подготовлен, но ZV-22 не переведена в `Done`. T053/T054 и связанные T018/T024 reclassified как deferred cross-package work: Auth/Identity/tenant/RLS принадлежат WP-004, а media authorization/Storage policies — WP-005. T015–T017 выполнены на локальном target; открыты T006/T052, T051, T055 и T058: Jira/owner acceptance, provider evidence, reusable lifecycle preflight/parallel evidence и final review. T018/T024/T053/T054 не являются WP-003 blockers. T056/T057 выполнены; документы разделяют implemented, `not-run`, `blocked` и deferred claims.
