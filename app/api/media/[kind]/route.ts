@@ -3,6 +3,7 @@ import { downloadStorageObject } from "@/lib/supabase-rest";
 import type { CharacterFile } from "@/lib/types";
 import { createServerComposition } from "@/src/composition/server";
 import { requireRequestContext } from "@/src/shared/application/request-context";
+import { DomainError } from "@/src/shared/errors/domain-error";
 import { problemResponse, requestIdFrom } from "@/src/shared/errors/problem-details";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ export async function GET(
 
   try {
     if (!allowedKinds.has(kind as CharacterFile["kind"])) {
-      return Response.json({ error: "Unsupported media kind." }, { status: 404, headers: { "X-Request-ID": requestId } });
+      throw new DomainError("not_found", "Media file was not found.");
     }
 
     const composition = createServerComposition();
@@ -28,7 +29,7 @@ export async function GET(
     const file = await getCharacterFile(kind as CharacterFile["kind"]);
 
     if (!file) {
-      return Response.json({ error: "Media file not found." }, { status: 404, headers: { "X-Request-ID": requestId } });
+      throw new DomainError("not_found", "Media file was not found.");
     }
 
     const storageResponse = await downloadStorageObject(
