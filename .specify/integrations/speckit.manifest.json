@@ -9,11 +9,11 @@
     ".specify/scripts/bash/check-prerequisites.sh": "13be175548848bd84e96a90cf9be87665c2e68603b2eaa3e19187e7ca8b4fcb0",
     ".specify/scripts/bash/resolve-template.sh": "829e227096abc8bf0889889ec9f792f503ca5d395b7836a8a7eb739ee75214e7",
     ".specify/scripts/bash/create-new-feature.sh": "972f03ed8ca5ee17b7baad6d56d821d46269d77abc337496beafb0fe85a725f2",
-    ".specify/templates/constitution-template.md": "ce7549540fa45543cca797a150201d868e64495fdff39dc38246fb17bd4024b3",
-    ".specify/templates/checklist-template.md": "70bbc48e884fab372ffb09e83e78ff983e28b69caebf8cd9964a02b6836683ac",
-    ".specify/templates/tasks-template.md": "b0f527d41e546af0c31903e04f9b20965b6b497b573792198f663a64ce128863",
-    ".specify/templates/spec-template.md": "3945437fc35cd30a5b2bf7beea680337c3516826d3efa5a6b92c4a7eca1ba28e",
-    ".specify/templates/plan-template.md": "a828ad6206526574ab3fc99be6d0154588cb1c9774c5919d71b81ab5b2dbffa0",
+    ".specify/templates/constitution-template.md": "fecf9e65dc92db3b33a26b67428ad7bd2fa0805cf83b5af1b89bd5fa716dc896",
+    ".specify/templates/checklist-template.md": "80bfb964939465a0fc39c3cbeec1cb118ece8806a6c8843276b4b4f964834d75",
+    ".specify/templates/tasks-template.md": "20cb8c01b7b117efbf5510744a412040bfc228706564b15274b9a485e1d17db3",
+    ".specify/templates/spec-template.md": "210a9ee40dcb579a53f43b8c1f8061d84108c31ef2bd6a012b890c4a9d6c37db",
+    ".specify/templates/plan-template.md": "64c46a570ed9c701b41fbb5a9b2cc3d72f086d1df0494ca10da629c4de858590",
     ".specify/.gitignore": "8c908410d177a1ef3d0dee16d7ad55f2ac3333df3104c4d4adee1c9b82f1dbc1"
   }
 }
