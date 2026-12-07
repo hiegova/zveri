@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { diagnosticContext } from "@/src/modules/diagnostics/application/diagnostic-context";
-import { sanitizeDiagnosticValue } from "@/src/modules/diagnostics/application/redaction";
 import { redactDiagnostics } from "@/src/modules/diagnostics/redaction";
+import { sanitizeDiagnosticMetadata } from "@/src/shared/errors/sanitize";
 
 test("structured diagnostic context redacts credentials", () => {
   assert.deepEqual(diagnosticContext({ requestId: "req-1", operation: "test", details: { authorization: "Bearer token" } }), {
@@ -40,14 +40,14 @@ test("diagnostics keep reviewed metadata and drop arbitrary private fields", () 
 });
 
 test("diagnostic metadata validates values as well as field names", () => {
-  assert.deepEqual(sanitizeDiagnosticValue({
-    requestId: "req-1",
+  assert.deepEqual(sanitizeDiagnosticMetadata({
+    requestId: "client trace 1",
     operation: "character.read",
     dependency: "/synthetic/private/path",
     status: "500",
     code: "synthetic-code",
   }), {
-    requestId: "req-1",
+    requestId: "client trace 1",
     operation: "character.read",
   });
 });

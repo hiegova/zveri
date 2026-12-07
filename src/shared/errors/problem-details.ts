@@ -24,7 +24,9 @@ const titles: Record<ErrorCode, string> = {
   internal_error: "Internal server error",
 };
 
-const requestIdPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+// OpenAPI declares X-Request-ID as a string; accept trimmed printable values
+// up to the existing bound and generate a safe correlation value otherwise.
+const requestIdPattern = /^[\x20-\x7E]{1,128}$/;
 const publicFieldNames = new Set([
   "slug",
   "name",

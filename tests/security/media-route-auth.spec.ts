@@ -7,5 +7,6 @@ test("media route has an explicit server-side auth boundary before privileged do
   assert.ok(source.indexOf("await requireRequestContext") < source.indexOf("const storageResponse"));
   assert.match(source, /createServerComposition/);
   assert.match(source, /problemResponse/);
-  assert.doesNotMatch(source, /Response\.json\(\{\s*error:/);
+  assert.match(source, /legacyMediaNotFoundResponse/);
+  assert.doesNotMatch(source, /Response\.json\(\{ error: .*kind/);
 });

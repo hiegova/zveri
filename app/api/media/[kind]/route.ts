@@ -1,9 +1,9 @@
 import { getCharacterFile } from "@/lib/backup";
 import { downloadStorageObject } from "@/lib/supabase-rest";
 import type { CharacterFile } from "@/lib/types";
+import { legacyMediaNotFoundResponse } from "@/app/api/media/legacy-response";
 import { createServerComposition } from "@/src/composition/server";
 import { requireRequestContext } from "@/src/shared/application/request-context";
-import { DomainError } from "@/src/shared/errors/domain-error";
 import { problemResponse, requestIdFrom } from "@/src/shared/errors/problem-details";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +20,7 @@ export async function GET(
 
   try {
     if (!allowedKinds.has(kind as CharacterFile["kind"])) {
-      throw new DomainError("not_found", "Media file was not found.");
+      return legacyMediaNotFoundResponse(requestId, "Unsupported media kind.");
     }
 
     const composition = createServerComposition();
@@ -29,7 +29,7 @@ export async function GET(
     const file = await getCharacterFile(kind as CharacterFile["kind"]);
 
     if (!file) {
-      throw new DomainError("not_found", "Media file was not found.");
+      return legacyMediaNotFoundResponse(requestId, "Media file not found.");
     }
 
     const storageResponse = await downloadStorageObject(

@@ -14,17 +14,23 @@ test("problem details expose stable safe fields", () => {
 });
 
 test("request correlation accepts only safe bounded identifiers", () => {
-  const request = new Request("https://example.test/api/v1/characters", {
-    headers: { "x-request-id": "Bearer fake-token with spaces" },
+  const compatibleRequest = new Request("https://example.test/api/v1/characters", {
+    headers: { "x-request-id": "client trace 1" },
   });
-  const result = toProblemDetails(new Error("private user content"), request);
-  assert.match(result.requestId, /^req_[0-9a-f-]{36}$/);
+  const result = toProblemDetails(new Error("private user content"), compatibleRequest);
+  assert.equal(result.requestId, "client trace 1");
   assert.equal(JSON.stringify(result).includes("private user content"), false);
 
-  const response = problemResponse(new Error("private user content"), request, "unsafe request id");
+  const invalidRequest = new Request("https://example.test/api/v1/characters", {
+    headers: { "x-request-id": "x".repeat(129) },
+  });
+  const invalidResult = toProblemDetails(new Error("private user content"), invalidRequest);
+  assert.match(invalidResult.requestId, /^req_[0-9a-f-]{36}$/);
+
+  const response = problemResponse(new Error("private user content"), compatibleRequest, "unsafe\nrequest id");
   assert.equal(response.status, 500);
   assert.equal(response.headers.get("content-type"), "application/problem+json");
-  assert.match(response.headers.get("x-request-id") ?? "", /^req_[0-9a-f-]{36}$/);
+  assert.equal(response.headers.get("x-request-id"), "client trace 1");
 });
 
 test("field metadata is restricted to the public validation registry", () => {

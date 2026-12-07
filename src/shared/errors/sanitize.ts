@@ -1,6 +1,7 @@
 import { isErrorCode } from "./error-codes";
 
 const sensitiveKeyPattern = /(token|secret|password|authorization|cookie|api[-_]?key|private.?key|content)/i;
+const requestIdPattern = /^[\x20-\x7E]{1,128}$/;
 const metadataIdentifierPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
 const maxDiagnosticDepth = 4;
 const maxDiagnosticKeys = 32;
@@ -88,6 +89,7 @@ function sanitizeAllowlistedRecord(
 function sanitizeDiagnosticMetadataField(key: string, value: unknown): unknown {
   switch (key) {
     case "requestId":
+      return typeof value === "string" && requestIdPattern.test(value) ? value : undefined;
     case "operation":
     case "component":
     case "dependency":
