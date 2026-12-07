@@ -1,8 +1,9 @@
 import { createEvidenceRecord, serializeEvidence, type EvidenceScope } from "@/src/shared/config/evidence";
 import { evaluateQuotaAction } from "@/src/shared/config/quota-policy";
 import { evaluateTargetGuard, type DestructiveOperation } from "@/src/shared/config/target-guard";
-
-type SafeEnvironment = "development" | "test" | "testing" | "production" | "preview";
+import { parseEnvironment } from "@/src/shared/config/schema";
+import { DomainError } from "@/src/shared/errors/domain-error";
+import type { Environment } from "@/src/shared/types/index.types";
 
 type Inventory = {
   provider: "supabase";
@@ -19,6 +20,13 @@ export type EnvironmentVerification = {
   inventory: Inventory;
   evidence: ReturnType<typeof createEvidenceRecord>;
 };
+
+export function resolveEnvironment(
+  explicitEnvironment: string | undefined,
+  env: Record<string, string | undefined> = process.env,
+): Environment {
+  return parseEnvironment({ ZVERI_ENV: explicitEnvironment ?? env.ZVERI_ENV });
+}
 
 function safeIdentifier(value: string | undefined): string | undefined {
   const trimmed = value?.trim();
@@ -38,7 +46,7 @@ export function collectInventory(env: Record<string, string | undefined>): Inven
 }
 
 export function verifyEnvironment(input: {
-  environment: SafeEnvironment;
+  environment: Environment;
   operation: DestructiveOperation;
   target?: string;
   expectedTarget?: string;
@@ -72,15 +80,20 @@ function option(name: string) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-  const environment = (option("environment") ?? process.env.ZVERI_ENV ?? "development") as SafeEnvironment;
-  const operation = (option("operation") ?? "migration") as DestructiveOperation;
-  const result = verifyEnvironment({
-    environment,
-    operation,
-    target: option("target") ?? process.env.ZVERI_TARGET,
-    expectedTarget: option("expected-target") ?? process.env.ZVERI_EXPECTED_TARGET,
-    quotaUsagePercent: option("usage-percent") === undefined ? undefined : Number(option("usage-percent")),
-  });
-  process.stdout.write(`${serializeEvidence(result.evidence)}\n`);
-  process.exitCode = result.targetGuard.decision === "allow" ? 0 : 1;
+  try {
+    const environment = resolveEnvironment(option("environment"));
+    const operation = (option("operation") ?? "migration") as DestructiveOperation;
+    const result = verifyEnvironment({
+      environment,
+      operation,
+      target: option("target") ?? process.env.ZVERI_TARGET,
+      expectedTarget: option("expected-target") ?? process.env.ZVERI_EXPECTED_TARGET,
+      quotaUsagePercent: option("usage-percent") === undefined ? undefined : Number(option("usage-percent")),
+    });
+    process.stdout.write(`${serializeEvidence(result.evidence)}\n`);
+    process.exitCode = result.targetGuard.decision === "allow" ? 0 : 1;
+  } catch (error) {
+    process.stderr.write(`${error instanceof DomainError ? error.safeDetail : "Environment verification failed."}\n`);
+    process.exitCode = 1;
+  }
 }
