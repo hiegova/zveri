@@ -12,8 +12,10 @@ Sync Impact Report
   Autonomy and Approval Boundaries; Dependency Security; Definition of Done.
 - Removed sections: none. Existing architecture, security, tenancy, data
   integrity and recovery constraints are retained.
-- Follow-up TODOs: owner ratification is required before this amendment is
-  adopted; after ratification, remove or replace this temporary report.
+- Ratification: the owner explicitly ratified version 1.1.0 on 2026-12-07.
+- Previous ratified version: 1.0.0, ratified 2026-11-30.
+- Follow-up TODOs: none for this amendment. Repository installation is recorded
+  here; synchronization of the matching Notion reference remains separate.
 -->
 
 # Zveri Constitution
@@ -32,8 +34,8 @@ Constitution and MUST NOT weaken it or create product requirements.
 Project baseline: the owner-approved Zveri business requirements and
 architecture baseline. This document establishes durable constraints, not a
 feature backlog or an assertion that planned functionality has been
-implemented. This amendment is proposed for owner ratification and is not
-effective as a ratified amendment until the owner confirms it.
+implemented. This amendment was ratified by the owner on 2026-12-07 and is
+effective as a ratified amendment.
 
 ## Core Principles
 
@@ -881,4 +883,4 @@ owner input.
 - The Constitution MUST NOT be used to change approved business requirements,
   Jira tasks, Work Packages or functional code as part of an amendment.
 
-**Version**: 1.1.0 | **Status**: Proposed — pending owner ratification | **Ratified**: 2026-11-30 | **Last Amended**: 2026-12-05
+**Version**: 1.1.0 | **Status**: Ratified | **Ratified**: 2026-12-07 | **Last Amended**: 2026-12-05
