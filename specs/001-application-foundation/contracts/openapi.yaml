@@ -1,0 +1,327 @@
+openapi: 3.1.0
+info:
+  title: Zveri REST API
+  version: 1.0.0
+  description: >-
+    Foundation contract for versioned Zveri resources. Paths are examples for
+    approved implemented resources; future endpoints require their own source
+    and specification.
+servers:
+  - url: /
+    description: Same-origin application server
+tags:
+  - name: Characters
+  - name: Jobs
+paths:
+  /api/v1/characters:
+    get:
+      tags: [Characters]
+      summary: List visible characters
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: A tenant-scoped character page
+          headers:
+            X-Request-ID:
+              $ref: '#/components/headers/RequestId'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CharacterCollectionResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '503':
+          $ref: '#/components/responses/DependencyUnavailable'
+    post:
+      tags: [Characters]
+      summary: Create a character in the authenticated workspace
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CharacterCreate'
+      responses:
+        '201':
+          description: Character created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CharacterResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/characters/{characterId}:
+    parameters:
+      - $ref: '#/components/parameters/CharacterId'
+    get:
+      tags: [Characters]
+      summary: Read one visible character
+      responses:
+        '200':
+          description: Character representation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CharacterResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      tags: [Characters]
+      summary: Update a character with an optimistic precondition
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CharacterPatch'
+      responses:
+        '200':
+          description: Updated character
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CharacterResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '412':
+          $ref: '#/components/responses/PreconditionFailed'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+  /api/v1/jobs/{jobId}:
+    parameters:
+      - name: jobId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Jobs]
+      summary: Read safe status of an accepted background job
+      responses:
+        '200':
+          description: Job status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobResponse'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/v1/jobs:
+    post:
+      tags: [Jobs]
+      summary: Accept a durable backup or restore job
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [type]
+              properties:
+                type: { type: string, enum: [backup.export, backup.restore] }
+                payload: { type: object, additionalProperties: true }
+      responses:
+        '202':
+          description: Job accepted for durable processing
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JobResponse' }
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+components:
+  parameters:
+    CharacterId:
+      name: characterId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+    RequestId:
+      name: X-Request-ID
+      in: header
+      required: false
+      schema:
+        type: string
+    IfMatch:
+      name: If-Match
+      in: header
+      required: true
+      schema:
+        type: string
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema:
+        type: string
+  headers:
+    RequestId:
+      description: Correlation identifier for the request and diagnostics.
+      schema:
+        type: string
+  schemas:
+    Character:
+      type: object
+      required: [id, workspaceId, slug, version, status]
+      properties:
+        id: { type: string, format: uuid }
+        workspaceId: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        summary: { type: string }
+        description: { type: string }
+        metadata:
+          type: object
+          additionalProperties: true
+        status: { type: string }
+        version: { type: integer, minimum: 0 }
+    CharacterCreate:
+      type: object
+      required: [slug]
+      properties:
+        slug: { type: string }
+        name: { type: string }
+        summary: { type: string }
+        description: { type: string }
+        metadata:
+          type: object
+          additionalProperties: true
+    CharacterPatch:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string }
+        summary: { type: string }
+        description: { type: string }
+        metadata:
+          type: object
+          additionalProperties: true
+    CharacterResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Character' }
+    CharacterCollectionResponse:
+      type: object
+      required: [data, pagination]
+      properties:
+        data:
+          type: array
+          items: { $ref: '#/components/schemas/Character' }
+        pagination:
+          type: object
+          required: [nextCursor]
+          properties:
+            nextCursor:
+              type: [string, 'null']
+    JobResponse:
+      type: object
+      required: [data]
+      properties:
+        data:
+          type: object
+          required: [jobId, status]
+          properties:
+            jobId: { type: string, format: uuid }
+            status: { type: string }
+            progress: { type: [number, 'null'] }
+    Problem:
+      type: object
+      required: [type, title, status, code, requestId]
+      properties:
+        type: { type: string, format: uri }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        instance: { type: string }
+        code: { type: string }
+        requestId: { type: string }
+        errors:
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              field: { type: string }
+              code: { type: string }
+  responses:
+    Unauthenticated:
+      description: Authentication is required
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Caller is not permitted
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Resource is missing or not visible
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Domain or uniqueness conflict
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    PreconditionFailed:
+      description: Optimistic version is stale
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ValidationFailed:
+      description: Request input failed runtime validation
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    DependencyUnavailable:
+      description: Safe dependency or configuration failure
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }

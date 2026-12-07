@@ -38,9 +38,12 @@
 
 ## Constitution Check
 
-*GATE: Must pass before Phase 0 research. Re-check after Phase 1 design.*
+*GATE: Select the workflow mode first. Apply the current Constitution's
+Coverage and Provenance Gates proportionally; re-check after Phase 1 design.*
 
-[Gates determined based on constitution file]
+Record the applicable principles, risks, mandatory security/data-integrity
+checks, test scope and any classified Technical Debt. A research-only or simple
+change may use a concise evidence record instead of this full plan.
 
 ## Project Structure
 

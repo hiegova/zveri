@@ -48,7 +48,7 @@ function positiveInteger(env: Env, name: string): number | undefined {
   return parsed;
 }
 
-function environment(env: Env): Environment {
+export function parseEnvironment(env: Env): Environment {
   const value = env.ZVERI_ENV;
   if (value !== "development" && value !== "test" && value !== "testing" && value !== "production" && value !== "preview") {
     throw new DomainError("configuration_invalid", "ZVERI_ENV must be development, test, testing, production or preview.");
@@ -59,8 +59,15 @@ function environment(env: Env): Environment {
 function url(env: Env, name: string): URL {
   const value = required(env, name);
   try {
-    return new URL(value);
+    const parsed = new URL(value);
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new DomainError("configuration_invalid", `${name} must use an HTTP or HTTPS URL.`);
+    }
+    return parsed;
   } catch (error) {
+    if (error instanceof DomainError) {
+      throw error;
+    }
     throw new DomainError("configuration_invalid", `${name} must be a valid URL.`, { cause: error });
   }
 }
@@ -74,7 +81,7 @@ function registrationPolicy(env: Env): RegistrationPolicy {
 }
 
 export function parseServerConfig(env: Env): ServerConfig {
-  const parsedEnvironment = environment(env);
+  const parsedEnvironment = parseEnvironment(env);
   if (parsedEnvironment === "preview") {
     throw new DomainError("configuration_invalid", "Preview environment is disabled until independent non-production Supabase is verified.");
   }

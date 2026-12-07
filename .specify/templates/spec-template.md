@@ -8,6 +8,11 @@
 
 **Input**: User description: "$ARGUMENTS"
 
+**Workflow note**: Use this full specification template for complex functional,
+cross-module, security-sensitive, data-migration or architecture changes.
+Research tasks and simple reversible changes may use the proportional workflow
+defined by the current Constitution instead.
+
 ## User Scenarios & Testing *(mandatory)*
 
 <!--

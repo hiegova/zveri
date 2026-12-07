@@ -8,6 +8,10 @@
 **Review Ownership**: This checklist is a reviewer-owned requirements-quality review artifact. Mark an item `[x]` only when the reviewer determines the requirements-quality criterion is satisfied.
 **Marker Semantics**: `[x]` means the criterion has been reviewed and satisfied for requirements quality. It does not mean implementation work is complete.
 
+**Proportionality**: Generate and review only criteria relevant to the selected
+workflow mode, change risk and acceptance scope. Do not use a checklist to
+require future Work Package criteria or non-critical improvements before MVP.
+
 <!--
   ============================================================================
   IMPORTANT: The checklist items below are SAMPLE ITEMS for illustration only.
@@ -38,7 +42,8 @@
 
 - Mark items `[x]` only after review confirms the requirement-quality criterion is satisfied
 - Leave items unchecked when they still require clarification, correction, or reviewer evaluation
-- `$speckit-implement` reads checklist checkbox state as a gate and must not modify markers
+- When a checklist is used as an implementation gate, `$speckit-implement` reads
+  its checkbox state and must not modify markers
 - `checklists/requirements.md` has a separate built-in lifecycle maintained by `$speckit-specify` and `$speckit-clarify`
 - Add comments or findings inline
 - Link to relevant resources or documentation
