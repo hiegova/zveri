@@ -283,12 +283,23 @@ components:
         requestId: { type: string }
         errors:
           type: array
+          maxItems: 20
+          description: >-
+            Safe validation entries only. The field is omitted for unregistered
+            source fields; a valid code may still be returned without field.
           items:
-            type: object
-            required: [code]
-            properties:
-              field: { type: string }
-              code: { type: string }
+            $ref: '#/components/schemas/ProblemError'
+    ProblemError:
+      type: object
+      additionalProperties: false
+      required: [code]
+      properties:
+        field:
+          type: string
+          enum: [slug, name, summary, description, metadata, limit, cursor, Idempotency-Key]
+        code:
+          type: string
+          enum: [required, type, range, invalid]
   responses:
     Unauthenticated:
       description: Authentication is required
