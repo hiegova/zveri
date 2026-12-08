@@ -1,4 +1,5 @@
 import type { Character, CharacterCreateInput, CharacterPatchInput, CharacterId, JsonValue, WorkspaceId } from "@/src/shared/types/index.types";
+import type { CursorPayload } from "@/src/shared/application/pagination";
 
 export type AuthenticatedIdentity = {
   subject: string;
@@ -12,7 +13,7 @@ export type RequestContext = {
 
 export type CharacterQuery = {
   workspaceId: WorkspaceId;
-  cursor?: string;
+  cursor?: CursorPayload;
   limit: number;
 };
 
