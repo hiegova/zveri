@@ -1,6 +1,7 @@
 import { getCharacterFile } from "@/lib/backup";
 import { downloadStorageObject } from "@/lib/supabase-rest";
 import type { CharacterFile } from "@/lib/types";
+import { legacyMediaNotFoundResponse } from "@/app/api/media/legacy-response";
 import { createServerComposition } from "@/src/composition/server";
 import { requireRequestContext } from "@/src/shared/application/request-context";
 import { problemResponse, requestIdFrom } from "@/src/shared/errors/problem-details";
@@ -19,7 +20,7 @@ export async function GET(
 
   try {
     if (!allowedKinds.has(kind as CharacterFile["kind"])) {
-      return Response.json({ error: "Unsupported media kind." }, { status: 404, headers: { "X-Request-ID": requestId } });
+      return legacyMediaNotFoundResponse(requestId, "Unsupported media kind.");
     }
 
     const composition = createServerComposition();
@@ -28,7 +29,7 @@ export async function GET(
     const file = await getCharacterFile(kind as CharacterFile["kind"]);
 
     if (!file) {
-      return Response.json({ error: "Media file not found." }, { status: 404, headers: { "X-Request-ID": requestId } });
+      return legacyMediaNotFoundResponse(requestId, "Media file not found.");
     }
 
     const storageResponse = await downloadStorageObject(

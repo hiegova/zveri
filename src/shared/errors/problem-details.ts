@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { DomainError } from "./domain-error";
-import { errorCodes, errorStatuses, type ErrorCode } from "./error-codes";
+import {
+  errorCodes,
+  errorPublicDetails,
+  errorStatuses,
+  isErrorCode,
+  type ErrorCode,
+} from "./error-codes";
 import type { ProblemDetails } from "./contracts";
 
 const titles: Record<ErrorCode, string> = {
@@ -18,9 +24,53 @@ const titles: Record<ErrorCode, string> = {
   internal_error: "Internal server error",
 };
 
+// OpenAPI declares X-Request-ID as a string; accept trimmed printable values
+// up to the existing bound and generate a safe correlation value otherwise.
+const requestIdPattern = /^[\x20-\x7E]{1,128}$/;
+const publicFieldNames = new Set([
+  "slug",
+  "name",
+  "summary",
+  "description",
+  "metadata",
+  "limit",
+  "cursor",
+  "Idempotency-Key",
+]);
+const publicFieldErrorCodes = new Set(["required", "type", "range", "invalid"]);
+const fieldErrorCodePattern = /^[a-z][a-z0-9_.-]{0,63}$/;
+
 export function requestIdFrom(request: Request): string {
   const supplied = request.headers.get("x-request-id")?.trim();
-  return supplied && supplied.length <= 128 ? supplied : `req_${randomUUID()}`;
+  return supplied && requestIdPattern.test(supplied) ? supplied : `req_${randomUUID()}`;
+}
+
+function safeRequestId(request: Request, requestId: string): string {
+  return requestIdPattern.test(requestId) ? requestId : requestIdFrom(request);
+}
+
+function publicFieldErrors(fieldErrors: readonly unknown[]): readonly { field?: string; code: string }[] {
+  return fieldErrors.slice(0, 20).flatMap((fieldError) => {
+    if (!fieldError || typeof fieldError !== "object") return [];
+
+    const candidate = fieldError as { field?: unknown; code?: unknown };
+    if (typeof candidate.code !== "string" || !fieldErrorCodePattern.test(candidate.code)) return [];
+    if (!publicFieldErrorCodes.has(candidate.code)) return [];
+
+    const field = typeof candidate.field === "string" && publicFieldNames.has(candidate.field)
+      ? candidate.field
+      : undefined;
+    return [field ? { field, code: candidate.code } : { code: candidate.code }];
+  });
+}
+
+function requestPath(request: Request): string | undefined {
+  try {
+    const pathname = new URL(request.url).pathname;
+    return pathname.length <= 2048 ? pathname : pathname.slice(0, 2048);
+  } catch {
+    return undefined;
+  }
 }
 
 export function toProblemDetails(
@@ -28,28 +78,32 @@ export function toProblemDetails(
   request: Request,
   requestId = requestIdFrom(request),
 ): ProblemDetails {
-  if (error instanceof DomainError) {
+  const safeRequest = safeRequestId(request, requestId);
+  if (error instanceof DomainError && isErrorCode(error.code)) {
     const status = errorStatuses[error.code];
+    const instance = requestPath(request);
+    const errors = publicFieldErrors(error.fieldErrors);
     return {
       type: `https://zveri.example/problems/${error.code}`,
       title: titles[error.code],
       status,
-      detail: error.safeDetail,
-      instance: new URL(request.url).pathname,
+      detail: errorPublicDetails[error.code],
+      ...(instance ? { instance } : {}),
       code: error.code,
-      requestId,
-      ...(error.fieldErrors.length > 0 ? { errors: error.fieldErrors } : {}),
+      requestId: safeRequest,
+      ...(errors.length > 0 ? { errors } : {}),
     };
   }
 
+  const instance = requestPath(request);
   return {
     type: "https://zveri.example/problems/internal-error",
     title: titles[errorCodes.internalError],
     status: errorStatuses[errorCodes.internalError],
-    detail: "The operation could not be completed.",
-    instance: new URL(request.url).pathname,
+    detail: errorPublicDetails[errorCodes.internalError],
+    ...(instance ? { instance } : {}),
     code: errorCodes.internalError,
-    requestId,
+    requestId: safeRequest,
   };
 }
 
@@ -63,7 +117,7 @@ export function problemResponse(
     status: problem.status,
     headers: {
       "Content-Type": "application/problem+json",
-      "X-Request-ID": requestId,
+      "X-Request-ID": problem.requestId,
       "Cache-Control": "no-store",
     },
   });

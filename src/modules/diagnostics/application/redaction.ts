@@ -1,1 +1,1 @@
-export { sanitizeDiagnosticValue } from "@/src/shared/errors/sanitize";
+export { sanitizeDiagnosticDetails, sanitizeDiagnosticMetadata } from "@/src/shared/errors/sanitize";
