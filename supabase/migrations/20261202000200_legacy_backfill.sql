@@ -61,7 +61,7 @@ begin
   on conflict do nothing;
 
   if exists (select 1 from public.characters where workspace_id is not null) then
-    insert into public.character_collections (workspace_id, key, name)
+    insert into public.character_collections (workspace_id, key, name, is_default)
     select distinct workspace_id, 'default', 'Default collection', true
     from public.characters
     where workspace_id is not null
