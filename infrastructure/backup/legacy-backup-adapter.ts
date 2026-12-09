@@ -1,7 +1,11 @@
-import type { BackupPackage } from "@/lib/types";
+import type { BackupPackage, CharacterFile } from "@/lib/types";
 import {
   createBackupPackage,
+  getCharacterBundle,
+  getCharacterFile,
   restoreBackupPackage,
+  saveCharacterFromForm,
+  sha256,
   verifyBackupPackage,
   verifyRestoredPackage,
 } from "@/lib/backup";
@@ -23,5 +27,21 @@ export class LegacyBackupAdapter implements BackupPort {
 
   verifyRestored(input: unknown) {
     return verifyRestoredPackage(input as BackupPackage);
+  }
+
+  getCharacterBundle() {
+    return getCharacterBundle();
+  }
+
+  getCharacterFile(kind: CharacterFile["kind"]) {
+    return getCharacterFile(kind);
+  }
+
+  saveCharacterFromForm(formData: FormData) {
+    return saveCharacterFromForm(formData);
+  }
+
+  sha256(buffer: Uint8Array) {
+    return sha256(Buffer.from(buffer));
   }
 }

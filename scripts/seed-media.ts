@@ -1,13 +1,9 @@
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { loadEnvConfig } from "@next/env";
+import { createBackupComposition } from "@/src/composition/backup";
 import { createCliComposition } from "@/src/composition/cli";
 import { assertTargetGuard } from "@/src/shared/config/target-guard";
-import {
-  getCharacterBundle,
-  saveCharacterFromForm,
-  sha256,
-} from "@/lib/backup";
 
 loadEnvConfig(process.cwd());
 
@@ -16,6 +12,7 @@ const defaultImagePath = "/Users/hiegova/Downloads/237-536x354.jpg";
 
 async function main() {
   const config = createCliComposition();
+  const backupUseCases = createBackupComposition();
   assertTargetGuard({
     operation: "seed",
     requestedEnvironment: config.environment,
@@ -49,8 +46,8 @@ async function main() {
     new File([imageBytes], basename(imagePath), { type: "image/jpeg" }),
   );
 
-  await saveCharacterFromForm(form);
-  const bundle = await getCharacterBundle();
+  await backupUseCases.saveCharacterFromForm(form);
+  const bundle = await backupUseCases.getCharacterBundle();
   const files = bundle.files.map(
     ({ kind, original_name, content_type, size_bytes, checksum_sha256 }) => ({
       kind,
@@ -61,8 +58,8 @@ async function main() {
     }),
   );
   const expected = new Map([
-    [basename(audioPath), { size: audioBytes.length, checksum: sha256(audioBytes) }],
-    [basename(imagePath), { size: imageBytes.length, checksum: sha256(imageBytes) }],
+    [basename(audioPath), { size: audioBytes.length, checksum: backupUseCases.sha256(audioBytes) }],
+    [basename(imagePath), { size: imageBytes.length, checksum: backupUseCases.sha256(imageBytes) }],
   ]);
 
   for (const file of files) {

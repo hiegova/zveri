@@ -1,5 +1,5 @@
-import { getCharacterBundle } from "@/lib/backup";
 import { CHARACTER_SLUG } from "@/lib/types";
+import { createServerComposition } from "@/src/composition/server";
 import { restoreBackupAction, saveCharacterAction } from "./actions";
 
 export const dynamic = "force-dynamic";
@@ -19,7 +19,7 @@ export default async function Home({
   let loadError = "";
 
   try {
-    bundle = await getCharacterBundle();
+    bundle = await createServerComposition().backup.getCharacterBundle();
   } catch (error) {
     bundle = { character: null, files: [], revisions: [], auditEvents: [] };
     loadError = error instanceof Error ? error.message : "Unknown load error";

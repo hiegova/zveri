@@ -57,6 +57,10 @@ export interface BackupPort {
   restore(input: unknown): Promise<void>;
   verify(input: unknown): void;
   verifyRestored(input: unknown): Promise<void>;
+  getCharacterBundle(): Promise<unknown>;
+  getCharacterFile(kind: "image" | "audio"): Promise<unknown | null>;
+  saveCharacterFromForm(formData: FormData): Promise<void>;
+  sha256(buffer: Uint8Array): string;
 }
 
 export interface MonitoringPort {

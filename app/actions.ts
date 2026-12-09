@@ -4,14 +4,13 @@ import "server-only";
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { saveCharacterFromForm } from "@/lib/backup";
 import { createServerComposition } from "@/src/composition/server";
 import type { BackupPackage } from "@/lib/types";
 import { DomainError } from "@/src/shared/errors/domain-error";
 
 export async function saveCharacterAction(formData: FormData) {
   try {
-    await saveCharacterFromForm(formData);
+    await createServerComposition().backup.saveCharacterFromForm(formData);
   } catch (error) {
     if (error instanceof DomainError) throw error;
     throw new DomainError("internal_error", "The character could not be saved.", { cause: error });
