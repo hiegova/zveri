@@ -172,6 +172,10 @@ components:
       name: cursor
       in: query
       required: false
+      description: >-
+        Opaque character-list cursor. Previously issued UUID cursors remain
+        valid and continue with legacy pagination; new pages return a
+        base64url composite cursor. Invalid cursor values return validation_failed.
       schema:
         type: string
     Limit:
@@ -258,6 +262,9 @@ components:
           required: [nextCursor]
           properties:
             nextCursor:
+              description: >-
+                Opaque continuation cursor. A legacy UUID may be returned while
+                continuing a legacy sequence; otherwise this is a composite cursor.
               type: [string, 'null']
     JobResponse:
       type: object

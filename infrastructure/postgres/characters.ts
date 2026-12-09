@@ -40,10 +40,19 @@ function eq(name: string, value: string) {
 
 export class PostgrestCharacterRepository implements CharacterRepository {
   async list(query: CharacterQuery) {
-    const filters = [eq("workspace_id", query.workspaceId), "select=*", "order=version.desc,id.desc", `limit=${query.limit + 1}`];
-    if (query.cursor) {
-      const version = encodeURIComponent(String(query.cursor.version));
-      const id = encodeURIComponent(query.cursor.id);
+    const cursor = query.cursor;
+    const isLegacyCursor = cursor?.kind === "legacy";
+    const filters = [
+      eq("workspace_id", query.workspaceId),
+      "select=*",
+      isLegacyCursor ? "order=created_at.desc,id.desc" : "order=version.desc,id.desc",
+      `limit=${query.limit + 1}`,
+    ];
+    if (cursor?.kind === "legacy") {
+      filters.push(`id=lt.${encodeURIComponent(cursor.id)}`);
+    } else if (cursor) {
+      const version = encodeURIComponent(String(cursor.version));
+      const id = encodeURIComponent(cursor.id);
       filters.push(`or=(version.lt.${version},and(version.eq.${version},id.lt.${id}))`);
     }
     const rows = await restGet<CharacterRow>("characters", `?${filters.join("&")}`);
@@ -52,7 +61,11 @@ export class PostgrestCharacterRepository implements CharacterRepository {
     const lastItem = items.at(-1);
     return {
       items,
-      nextCursor: hasNext && lastItem ? encodeCursor({ id: lastItem.id, version: lastItem.version }) : null,
+      nextCursor: hasNext && lastItem
+        ? isLegacyCursor
+          ? lastItem.id
+          : encodeCursor({ id: lastItem.id, version: lastItem.version })
+        : null,
     };
   }
 

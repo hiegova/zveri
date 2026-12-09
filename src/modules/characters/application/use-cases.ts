@@ -1,6 +1,6 @@
 import { DomainError } from "@/src/shared/errors/domain-error";
 import { parseLimit } from "@/src/shared/application/validation";
-import { decodeCursor } from "@/src/shared/application/pagination";
+import { decodeCharacterCursor } from "@/src/shared/application/pagination";
 import type { CharacterRepository, RequestContext } from "@/src/shared/application/ports";
 import type { CharacterCreateInput, CharacterId, CharacterPatchInput } from "@/src/shared/types/index.types";
 
@@ -17,7 +17,7 @@ export class CharacterUseCases {
   list(context: RequestContext, cursor: string | undefined, limitValue: string | null) {
     return this.repository.list({
       workspaceId: context.identity.workspaceId,
-      cursor: decodeCursor(cursor ?? null),
+      cursor: decodeCharacterCursor(cursor ?? null),
       limit: parseLimit(limitValue),
     });
   }
