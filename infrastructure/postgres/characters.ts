@@ -1,6 +1,7 @@
 import { restGet, restInsert, restPatch } from "@/lib/supabase-rest";
 import { DomainError } from "@/src/shared/errors/domain-error";
-import type { CharacterRepository } from "@/src/shared/application/ports";
+import { encodeCursor } from "@/src/shared/application/pagination";
+import type { CharacterRepository, CharacterQuery } from "@/src/shared/application/ports";
 import type { Character, CharacterCreateInput, CharacterId, CharacterPatchInput, WorkspaceId } from "@/src/shared/types/index.types";
 
 type CharacterRow = {
@@ -38,13 +39,34 @@ function eq(name: string, value: string) {
 }
 
 export class PostgrestCharacterRepository implements CharacterRepository {
-  async list(query: { workspaceId: WorkspaceId; cursor?: string; limit: number }) {
-    const filters = [eq("workspace_id", query.workspaceId), "select=*", "order=created_at.desc,id.desc", `limit=${query.limit + 1}`];
-    if (query.cursor) filters.push(`id=lt.${encodeURIComponent(query.cursor)}`);
+  async list(query: CharacterQuery) {
+    const cursor = query.cursor;
+    const isLegacyCursor = cursor?.kind === "legacy";
+    const filters = [
+      eq("workspace_id", query.workspaceId),
+      "select=*",
+      isLegacyCursor ? "order=created_at.desc,id.desc" : "order=version.desc,id.desc",
+      `limit=${query.limit + 1}`,
+    ];
+    if (cursor?.kind === "legacy") {
+      filters.push(`id=lt.${encodeURIComponent(cursor.id)}`);
+    } else if (cursor) {
+      const version = encodeURIComponent(String(cursor.version));
+      const id = encodeURIComponent(cursor.id);
+      filters.push(`or=(version.lt.${version},and(version.eq.${version},id.lt.${id}))`);
+    }
     const rows = await restGet<CharacterRow>("characters", `?${filters.join("&")}`);
     const hasNext = rows.length > query.limit;
     const items = rows.slice(0, query.limit).map(toCharacter);
-    return { items, nextCursor: hasNext ? items.at(-1)?.id ?? null : null };
+    const lastItem = items.at(-1);
+    return {
+      items,
+      nextCursor: hasNext && lastItem
+        ? isLegacyCursor
+          ? lastItem.id
+          : encodeCursor({ id: lastItem.id, version: lastItem.version })
+        : null,
+    };
   }
 
   async create(workspaceId: WorkspaceId, input: CharacterCreateInput) {
