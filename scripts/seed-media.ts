@@ -1,7 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { loadEnvConfig } from "@next/env";
-import { createBackupComposition } from "@/src/composition/backup";
+import { createCliBackupComposition } from "@/src/composition/backup-cli";
 import { createCliComposition } from "@/src/composition/cli";
 import { assertTargetGuard } from "@/src/shared/config/target-guard";
 
@@ -12,7 +12,7 @@ const defaultImagePath = "/Users/hiegova/Downloads/237-536x354.jpg";
 
 async function main() {
   const config = createCliComposition();
-  const backupUseCases = createBackupComposition();
+  const backupUseCases = createCliBackupComposition();
   assertTargetGuard({
     operation: "seed",
     requestedEnvironment: config.environment,
