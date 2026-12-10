@@ -8,6 +8,7 @@
 |---|---|
 | `npm run typecheck` | pass |
 | Historical `npm test` baseline | pass, 48 total: 48 passed, 0 failed, 0 skipped with `SUPABASE_E2E_ENABLED=true` against the isolated local target |
+| Target lifecycle tests | pass, 18 total: 17 passed, 0 failed, 1 explicitly skipped (`SUPABASE_E2E_ENABLED` false); direct unit/integration command is recorded in `wp-003-ephemeral.md` |
 | Current `npm test` | pass, 86 total: 84 passed, 0 failed, 2 explicitly skipped gated integration tests (`SUPABASE_E2E_ENABLED` false) |
 | `npm run lint` | pass with one existing `@next/next/no-img-element` warning |
 | `npm run check:architecture` | pass |
