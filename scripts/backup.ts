@@ -5,13 +5,13 @@ import { spawn } from "node:child_process";
 import { loadEnvConfig } from "@next/env";
 import { createCliComposition } from "@/src/composition/cli";
 import { assertTargetGuard } from "@/src/shared/config/target-guard";
-import { createBackupComposition } from "@/src/composition/backup";
+import { createCliBackupComposition } from "@/src/composition/backup-cli";
 import type { BackupPackage } from "@/lib/types";
 import { DomainError } from "@/src/shared/errors/domain-error";
 
 loadEnvConfig(process.cwd());
 
-const backupUseCases = createBackupComposition();
+const backupUseCases = createCliBackupComposition();
 
 type Command = "full" | "verify" | "restore" | "list";
 

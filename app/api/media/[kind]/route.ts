@@ -1,5 +1,3 @@
-import { getCharacterFile } from "@/lib/backup";
-import { downloadStorageObject } from "@/lib/supabase-rest";
 import type { CharacterFile } from "@/lib/types";
 import { legacyMediaNotFoundResponse } from "@/app/api/media/legacy-response";
 import { createServerComposition } from "@/src/composition/server";
@@ -26,16 +24,16 @@ export async function GET(
     const composition = createServerComposition();
     await requireRequestContext(request, composition.auth);
 
-    const file = await getCharacterFile(kind as CharacterFile["kind"]);
+    const file = await composition.backup.getCharacterFile(kind as CharacterFile["kind"]);
 
     if (!file) {
       return legacyMediaNotFoundResponse(requestId, "Media file not found.");
     }
 
-    const storageResponse = await downloadStorageObject(
-      file.bucket,
-      file.storage_path,
-    );
+    const storageResponse = await composition.fileStorage.get({
+      bucket: file.bucket,
+      objectKey: file.storage_path,
+    });
 
     return new Response(storageResponse.body, {
       headers: {

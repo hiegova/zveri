@@ -48,12 +48,10 @@ mock.module("@/src/composition/server", {
         list: (...args: Parameters<CharacterUseCases["list"]>) => new CharacterUseCases(characterRepository).list(...args),
       },
       jobs: {},
-      backup: {},
+      backup: { getCharacterFile: async () => null },
+      fileStorage: { get: async () => new Response(null, { status: 404 }) },
     }),
   },
-});
-mock.module("@/lib/backup", {
-  namedExports: { getCharacterFile: async () => null },
 });
 
 const charactersRoutePromise = import("@/app/api/v1/characters/route");

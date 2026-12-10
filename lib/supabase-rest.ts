@@ -1,6 +1,4 @@
-import "server-only";
-
-import { getServerConfig } from "@/src/shared/config";
+import { parseServerConfig } from "@/src/shared/config/schema";
 import { DomainError } from "@/src/shared/errors/domain-error";
 
 type SupabaseConfig = {
@@ -9,7 +7,7 @@ type SupabaseConfig = {
 };
 
 function readSupabaseConfig(): SupabaseConfig {
-  const config = getServerConfig();
+  const config = parseServerConfig(process.env);
   return { url: config.supabaseUrl.toString().replace(/\/$/, ""), key: config.serviceRoleKey };
 }
 
@@ -97,7 +95,7 @@ export async function restUpsert<T>(
 }
 
 export async function ensureStorageBucket() {
-  const config = getServerConfig();
+  const config = parseServerConfig(process.env);
   const url = config.supabaseUrl.toString().replace(/\/$/, "");
   const response = await fetch(`${url}/storage/v1/bucket/${encodeURIComponent(config.storageBucket)}`, {
     headers: headers(),
