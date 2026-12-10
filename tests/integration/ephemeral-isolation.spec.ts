@@ -9,6 +9,7 @@ test("ephemeral integration harness requires an explicitly enabled testing targe
   const plan = createEphemeralPlan({
     runId: process.env.GITHUB_RUN_ID ?? "local",
     targetFingerprint: process.env.ZVERI_TARGET ?? "",
+    expectedTargetFingerprint: process.env.ZVERI_EXPECTED_TARGET ?? "",
     fixtureVersion: "wp-003-v1",
   });
   assert.equal(plan.targetGuard.decision, "allow");
