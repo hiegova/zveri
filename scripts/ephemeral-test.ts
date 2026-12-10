@@ -15,6 +15,7 @@ const RESERVED_PORTS = new Set<number>();
 const MAX_PORT_COLLISION_RETRIES = 1;
 const COMMAND_SIGNAL_GRACE_MS = 2_000;
 const COMMAND_SIGNAL_ESCALATION_MS = 2_000;
+const SMOKE_REQUEST_TIMEOUT_MS = 5_000;
 
 const PREPARE_BUCKET_SQL = `
 do $$
@@ -51,6 +52,7 @@ export type EphemeralPlan = {
   runId: string;
   targetFingerprint: string;
   expectedTargetFingerprint: string;
+  environment: string;
   fixtureVersion: string;
   namespace: string;
   targetGuard: ReturnType<typeof evaluateTargetGuard>;
@@ -93,28 +95,42 @@ export function createEphemeralPlan(input: {
   const expectedTargetFingerprint = input.expectedTargetFingerprint?.trim() ?? process.env.ZVERI_EXPECTED_TARGET?.trim() ?? "";
   const targetFingerprint = input.targetFingerprint.trim();
   const requestedEnvironment = input.environment?.trim() ?? process.env.ZVERI_ENV?.trim() ?? "";
-  const targetGuard = requestedEnvironment === "testing"
-    ? evaluateTargetGuard({
-        operation: "seed",
-        requestedEnvironment: "testing",
-        ...(expectedTargetFingerprint ? { expectedTargetFingerprint } : {}),
-        observedTargetFingerprint: targetFingerprint,
-      })
-    : evaluateTargetGuard({
-        operation: "seed",
-        requestedEnvironment: "testing",
-        observedTargetFingerprint: "",
-      });
+  const targetGuard = evaluateEphemeralAdmission({
+    environment: requestedEnvironment,
+    expectedTargetFingerprint,
+    targetFingerprint,
+  });
 
   return {
     runId: input.runId,
     targetFingerprint,
     expectedTargetFingerprint,
+    environment: requestedEnvironment,
     fixtureVersion: input.fixtureVersion,
     namespace: `wp003/${input.fixtureVersion}/${input.runId}`,
     targetGuard,
     state: targetGuard.decision === "allow" ? "provisioning" : "blocked",
   };
+}
+
+function evaluateEphemeralAdmission(input: {
+  environment: string;
+  expectedTargetFingerprint: string;
+  targetFingerprint: string;
+}) {
+  if (input.environment !== "testing") {
+    return evaluateTargetGuard({
+      operation: "seed",
+      requestedEnvironment: "testing",
+      observedTargetFingerprint: "",
+    });
+  }
+  return evaluateTargetGuard({
+    operation: "seed",
+    requestedEnvironment: "testing",
+    ...(input.expectedTargetFingerprint ? { expectedTargetFingerprint: input.expectedTargetFingerprint } : {}),
+    observedTargetFingerprint: input.targetFingerprint,
+  });
 }
 
 function safeProjectId(runId: string): string {
@@ -219,16 +235,98 @@ function parseStatusEnv(output: string): Record<string, string> {
   return values;
 }
 
-async function runSmokeChecks(statusOutput: string, request: HttpRequester = fetch): Promise<void> {
+function ownedLocalApiUrl(rawApiUrl: string, expectedPort: number): string {
+  let apiUrl: URL;
+  try {
+    apiUrl = new URL(rawApiUrl);
+  } catch {
+    throw new Error("Supabase status returned an invalid local API URL.");
+  }
+  if (apiUrl.protocol !== "http:" || apiUrl.hostname !== "127.0.0.1" || apiUrl.port !== String(expectedPort)) {
+    throw new Error("Supabase status API URL is not the verified local address and port for this target.");
+  }
+  return apiUrl.origin;
+}
+
+function redactedSmokeRequestError(error: unknown, init: RequestInit): Error {
+  const headers = new Headers(init.headers);
+  let message = sanitizeError(error);
+  for (const secret of [headers.get("apikey"), headers.get("authorization")]) {
+    if (secret) message = message.split(secret).join("[redacted]");
+  }
+  return new Error(message || "Local smoke request failed.");
+}
+
+async function requestSmokeEndpoint(
+  input: string,
+  init: RequestInit,
+  request: HttpRequester,
+  cancellationSignal: AbortSignal,
+): Promise<Response> {
+  const controller = new AbortController();
+  let timeoutHandle: NodeJS.Timeout | undefined;
+  let timedOut = false;
+  let rejectCancellation: ((reason?: unknown) => void) | undefined;
+  const cancellationPromise = new Promise<Response>((_, reject) => {
+    rejectCancellation = reject;
+  });
+  const abortForCancellation = () => {
+    const reason = cancellationSignal.reason instanceof Error
+      ? cancellationSignal.reason
+      : new Error("Ephemeral lifecycle smoke was cancelled.");
+    controller.abort(reason);
+    rejectCancellation?.(reason);
+  };
+  if (cancellationSignal.aborted) {
+    abortForCancellation();
+  } else {
+    cancellationSignal.addEventListener("abort", abortForCancellation, { once: true });
+  }
+  const timeoutPromise = new Promise<Response>((_, reject) => {
+    timeoutHandle = setTimeout(() => {
+      timedOut = true;
+      const error = new Error(`Local smoke request timed out after ${SMOKE_REQUEST_TIMEOUT_MS}ms.`);
+      controller.abort(error);
+      reject(error);
+    }, SMOKE_REQUEST_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([
+      request(input, { ...init, signal: controller.signal }),
+      cancellationPromise,
+      timeoutPromise,
+    ]);
+  } catch (error) {
+    if (cancellationSignal.aborted) {
+      throw cancellationSignal.reason instanceof Error
+        ? cancellationSignal.reason
+        : new Error("Ephemeral lifecycle smoke was cancelled.");
+    }
+    if (timedOut) {
+      throw new Error(`Local smoke request timed out after ${SMOKE_REQUEST_TIMEOUT_MS}ms.`);
+    }
+    throw redactedSmokeRequestError(error, init);
+  } finally {
+    if (timeoutHandle) clearTimeout(timeoutHandle);
+    cancellationSignal.removeEventListener("abort", abortForCancellation);
+  }
+}
+
+async function runSmokeChecks(
+  statusOutput: string,
+  target: EphemeralTarget,
+  request: HttpRequester = fetch,
+  cancellationSignal: AbortSignal,
+): Promise<void> {
   const status = parseStatusEnv(statusOutput);
-  const apiUrl = status.API_URL?.replace(/\/$/, "");
+  const apiUrl = status.API_URL ? ownedLocalApiUrl(status.API_URL, target.apiPort) : "";
   const serviceRoleKey = status.SERVICE_ROLE_KEY;
   if (!apiUrl || !serviceRoleKey) {
     throw new Error("Supabase status did not provide a local API URL and service role key for smoke checks.");
   }
 
   const headers = { apikey: serviceRoleKey, Authorization: `Bearer ${serviceRoleKey}` };
-  const workspaces = await request(`${apiUrl}/rest/v1/workspaces?select=id,name&order=id`, { headers });
+  const workspaces = await requestSmokeEndpoint(`${apiUrl}/rest/v1/workspaces?select=id,name&order=id`, { headers }, request, cancellationSignal);
   if (!workspaces.ok) {
     throw new Error(`Local REST smoke failed with HTTP ${workspaces.status}.`);
   }
@@ -241,7 +339,7 @@ async function runSmokeChecks(statusOutput: string, request: HttpRequester = fet
     throw new Error("Local REST smoke did not find both synthetic Workspaces.");
   }
 
-  const bucket = await request(`${apiUrl}/storage/v1/bucket/${STORAGE_BUCKET}`, { headers });
+  const bucket = await requestSmokeEndpoint(`${apiUrl}/storage/v1/bucket/${STORAGE_BUCKET}`, { headers }, request, cancellationSignal);
   if (!bucket.ok) {
     throw new Error(`Local Storage smoke failed with HTTP ${bucket.status}.`);
   }
@@ -256,12 +354,13 @@ class EphemeralCommandInterruptedError extends Error {
     readonly signal: NodeJS.Signals,
     readonly escalated: boolean,
     readonly processStopped: boolean,
+    readonly processId?: number,
   ) {
     super(
       `Ephemeral lifecycle interrupted by ${signal}; ` +
         (processStopped
           ? `child process stopped${escalated ? " after SIGKILL escalation" : " before escalation"}.`
-          : "child process did not confirm termination after SIGKILL; cleanup was not attempted."),
+          : `child process${processId ? ` pid ${processId}` : ""} did not confirm termination after SIGKILL; cleanup was not attempted.`),
     );
     this.name = "EphemeralCommandInterruptedError";
   }
@@ -287,7 +386,11 @@ function spawnCommand(command: string, args: string[], options: CommandOptions =
   const executableArgs = command === "supabase" ? ["--yes", SUPABASE_CLI_PACKAGE, ...args] : args;
 
   return new Promise((resolve, reject) => {
-    const child = spawn(executable, executableArgs, { env: process.env, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(executable, executableArgs, {
+      detached: process.platform !== "win32",
+      env: process.env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
     let stdout = "";
     let stderr = "";
     let settled = false;
@@ -295,25 +398,38 @@ function spawnCommand(command: string, args: string[], options: CommandOptions =
     let escalated = false;
     let escalationTimer: NodeJS.Timeout | undefined;
     let forcedTerminationTimer: NodeJS.Timeout | undefined;
+    const signalProcessTree = (signal: NodeJS.Signals) => {
+      if (process.platform !== "win32" && child.pid) {
+        try {
+          process.kill(-child.pid, signal);
+          return;
+        } catch {
+          // Fall through when the process group has already exited.
+        }
+      }
+      child.kill(signal);
+    };
+    const onSigint = () => onSignal("SIGINT");
+    const onSigterm = () => onSignal("SIGTERM");
     function finish(callback: () => void) {
       if (escalationTimer) clearTimeout(escalationTimer);
       if (forcedTerminationTimer) clearTimeout(forcedTerminationTimer);
-      process.removeListener("SIGINT", onSignal);
-      process.removeListener("SIGTERM", onSignal);
+      process.removeListener("SIGINT", onSigint);
+      process.removeListener("SIGTERM", onSigterm);
       callback();
     }
     function onSignal(signal: NodeJS.Signals) {
       if (settled || interruptedSignal) return;
       interruptedSignal = signal;
-      child.kill(signal);
+      signalProcessTree(signal);
       escalationTimer = setTimeout(() => {
         if (settled) return;
         escalated = true;
-        child.kill("SIGKILL");
+        signalProcessTree("SIGKILL");
         forcedTerminationTimer = setTimeout(() => {
           if (settled) return;
           settled = true;
-          finish(() => reject(new EphemeralCommandInterruptedError(signal, true, false)));
+          finish(() => reject(new EphemeralCommandInterruptedError(signal, true, false, child.pid)));
         }, COMMAND_SIGNAL_ESCALATION_MS);
       }, COMMAND_SIGNAL_GRACE_MS);
     }
@@ -324,8 +440,8 @@ function spawnCommand(command: string, args: string[], options: CommandOptions =
     child.stderr.on("data", (chunk: Buffer) => {
       stderr += chunk.toString();
     });
-    process.once("SIGINT", onSignal);
-    process.once("SIGTERM", onSignal);
+    process.once("SIGINT", onSigint);
+    process.once("SIGTERM", onSigterm);
     child.on("error", (error) => {
       if (!settled) {
         if (interruptedSignal) return;
@@ -340,7 +456,7 @@ function spawnCommand(command: string, args: string[], options: CommandOptions =
       settled = true;
       finish(() => {
         if (interruptedSignal) {
-          reject(new EphemeralCommandInterruptedError(interruptedSignal, escalated, true));
+          reject(new EphemeralCommandInterruptedError(interruptedSignal, escalated, true, child.pid));
           return;
         }
         if (code === 0) {
@@ -367,8 +483,13 @@ export async function executeEphemeralLifecycle(
   runCommand: CommandRunner = spawnCommand,
   options: { target?: EphemeralTarget; request?: HttpRequester; skipSmoke?: boolean } = {},
 ): Promise<EphemeralExecutionResult> {
-  if (plan.state === "blocked") {
-    return { ...plan, state: "blocked", cleanupResult: "not-attempted" };
+  const admission = evaluateEphemeralAdmission({
+    environment: plan.environment,
+    expectedTargetFingerprint: plan.expectedTargetFingerprint,
+    targetFingerprint: plan.targetFingerprint,
+  });
+  if (admission.decision !== "allow") {
+    return { ...plan, targetGuard: admission, state: "blocked", cleanupResult: "not-attempted" };
   }
 
   let target: EphemeralTarget | undefined = options.target;
@@ -377,8 +498,12 @@ export async function executeEphemeralLifecycle(
   let smokeResult: "passed" | undefined;
   let collisionRetryCount = 0;
   let lifecycleSignal: NodeJS.Signals | undefined;
+  const smokeAbortController = new AbortController();
   const onLifecycleSignal = (signal: NodeJS.Signals) => {
     lifecycleSignal ??= signal;
+    if (!smokeAbortController.signal.aborted) {
+      smokeAbortController.abort(new EphemeralLifecycleInterruptedError(signal));
+    }
   };
   const assertLifecycleNotInterrupted = () => {
     if (lifecycleSignal) {
@@ -386,11 +511,13 @@ export async function executeEphemeralLifecycle(
     }
   };
   const releaseLifecycleSignal = () => {
-    process.removeListener("SIGINT", onLifecycleSignal);
-    process.removeListener("SIGTERM", onLifecycleSignal);
+    process.removeListener("SIGINT", onSigint);
+    process.removeListener("SIGTERM", onSigterm);
   };
-  process.once("SIGINT", onLifecycleSignal);
-  process.once("SIGTERM", onLifecycleSignal);
+  const onSigint = () => onLifecycleSignal("SIGINT");
+  const onSigterm = () => onLifecycleSignal("SIGTERM");
+  process.once("SIGINT", onSigint);
+  process.once("SIGTERM", onSigterm);
   while (!primaryError) {
     try {
       assertLifecycleNotInterrupted();
@@ -432,7 +559,13 @@ export async function executeEphemeralLifecycle(
         assertLifecycleNotInterrupted();
         const status = await runCommand("supabase", ["status", "--workdir", target.root, "--output", "env"], { quiet: true });
         assertLifecycleNotInterrupted();
-        await runSmokeChecks(status && "stdout" in status ? status.stdout : "", options.request);
+        await runSmokeChecks(
+          status && "stdout" in status ? status.stdout : "",
+          target,
+          options.request,
+          smokeAbortController.signal,
+        );
+        assertLifecycleNotInterrupted();
         smokeResult = "passed";
       }
       break;
@@ -490,7 +623,10 @@ export async function executeEphemeralLifecycle(
   }
   releasePorts(target);
 
-  if (primaryError) {
+  const cancellationError = lifecycleSignal
+    ? `Ephemeral lifecycle interrupted by ${lifecycleSignal} before final status.`
+    : undefined;
+  if (primaryError || cancellationError) {
     releaseLifecycleSignal();
     return {
       ...plan,
@@ -498,7 +634,9 @@ export async function executeEphemeralLifecycle(
       cleanupResult: cleanupError ? "residual" : "cleaned",
       targetProjectId: target.projectId,
       collisionRetryCount,
-      error: cleanupError ? `${primaryError}; cleanup: ${cleanupError}` : primaryError,
+      error: cleanupError
+        ? `${primaryError ?? cancellationError}; cleanup: ${cleanupError}`
+        : primaryError ?? cancellationError,
     };
   }
   if (cleanupError) {

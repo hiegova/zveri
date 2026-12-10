@@ -67,6 +67,30 @@ test("ephemeral plan blocks non-testing environments", () => {
   assert.equal(plan.targetGuard.decision, "deny");
 });
 
+test("ephemeral executor rechecks admission before honoring a forged provisioning state", async () => {
+  const deniedPlan = createEphemeralPlan({
+    runId: "run-forged-plan",
+    targetFingerprint: "synthetic-development-target",
+    expectedTargetFingerprint: "synthetic-testing-target",
+    environment: "testing",
+    fixtureVersion: "wp-003-v1",
+  });
+  const commands: string[] = [];
+  const result = await executeEphemeralLifecycle(
+    { ...deniedPlan, state: "provisioning" },
+    async (command) => {
+      commands.push(command);
+    },
+    {
+      target: { root: "/tmp/wp003-forged", projectId: "wp003-forged", apiPort: 54321, dbPort: 54322 },
+      skipSmoke: true,
+    },
+  );
+  assert.equal(result.state, "blocked");
+  assert.equal(result.targetGuard.reasonCode, "target_mismatch");
+  assert.deepEqual(commands, []);
+});
+
 test("ephemeral lifecycle cleans after successful commands", async () => {
   const commands: string[] = [];
   const plan = createEphemeralPlan({
@@ -154,4 +178,126 @@ test("ephemeral lifecycle cleans after a partial bootstrap failure", async () =>
   assert.equal(result.state, "residual");
   assert.equal(result.cleanupResult, "cleaned");
   assert.ok(commands.findIndex((command) => command.startsWith("supabase stop ")) > commands.findIndex((command) => command.startsWith("docker exec ")));
+});
+
+test("ephemeral smoke rejects an API address outside its owned local port", async () => {
+  const commands: string[] = [];
+  let requests = 0;
+  const plan = createEphemeralPlan({
+    runId: "run-smoke-address",
+    targetFingerprint: "synthetic-testing-target",
+    environment: "testing",
+    fixtureVersion: "wp-003-v1",
+  });
+  const result = await executeEphemeralLifecycle(plan, async (command, args) => {
+    commands.push(`${command} ${args.join(" ")}`);
+    if (command === "supabase" && args[0] === "status") {
+      return { stdout: 'API_URL="http://127.0.0.1:59999"\nSERVICE_ROLE_KEY="synthetic"\n', stderr: "" };
+    }
+  }, {
+    target: { root: "/tmp/wp003-smoke-address", projectId: "wp003-smoke-address", apiPort: 54321, dbPort: 54322 },
+    request: async () => {
+      requests += 1;
+      throw new Error("request should not run for an unverified address");
+    },
+  });
+  assert.equal(result.state, "residual");
+  assert.equal(result.cleanupResult, "cleaned");
+  assert.match(result.error ?? "", /verified local address and port/);
+  assert.equal(requests, 0);
+  assert.ok(commands.at(-1)?.startsWith("supabase stop "));
+});
+
+test("ephemeral smoke redacts credentials from request errors", async () => {
+  const secret = "synthetic-service-key";
+  const plan = createEphemeralPlan({
+    runId: "run-smoke-redaction",
+    targetFingerprint: "synthetic-testing-target",
+    environment: "testing",
+    fixtureVersion: "wp-003-v1",
+  });
+  const result = await executeEphemeralLifecycle(plan, async (command, args) => {
+    if (command === "supabase" && args[0] === "status") {
+      return { stdout: `API_URL="http://127.0.0.1:54321"\nSERVICE_ROLE_KEY="${secret}"\n`, stderr: "" };
+    }
+  }, {
+    target: { root: "/tmp/wp003-smoke-redaction", projectId: "wp003-smoke-redaction", apiPort: 54321, dbPort: 54322 },
+    request: async () => {
+      throw new Error(`synthetic request failed with ${secret}`);
+    },
+  });
+  assert.equal(result.state, "residual");
+  assert.equal(result.cleanupResult, "cleaned");
+  assert.doesNotMatch(result.error ?? "", new RegExp(secret));
+  assert.match(result.error ?? "", /\[redacted\]/);
+});
+
+test("ephemeral smoke cancellation aborts the request and cannot become success", async () => {
+  const commands: string[] = [];
+  const plan = createEphemeralPlan({
+    runId: "run-smoke-cancel",
+    targetFingerprint: "synthetic-testing-target",
+    environment: "testing",
+    fixtureVersion: "wp-003-v1",
+  });
+  const result = await executeEphemeralLifecycle(plan, async (command, args) => {
+    commands.push(`${command} ${args.join(" ")}`);
+    if (command === "supabase" && args[0] === "status") {
+      return { stdout: 'API_URL="http://127.0.0.1:54321"\nSERVICE_ROLE_KEY="synthetic"\n', stderr: "" };
+    }
+  }, {
+    target: { root: "/tmp/wp003-smoke-cancel", projectId: "wp003-smoke-cancel", apiPort: 54321, dbPort: 54322 },
+    request: async (_input, init) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason ?? new Error("aborted")), { once: true });
+      setImmediate(() => process.emit("SIGTERM"));
+    }),
+  });
+  assert.equal(result.state, "residual");
+  assert.equal(result.cleanupResult, "cleaned");
+  assert.equal(result.smokeResult, undefined);
+  assert.match(result.error ?? "", /interrupted by SIGTERM/);
+  assert.ok(commands.at(-1)?.startsWith("supabase stop "));
+});
+
+test("ephemeral smoke times out a request and reports residual rather than success", async () => {
+  const plan = createEphemeralPlan({
+    runId: "run-smoke-timeout",
+    targetFingerprint: "synthetic-testing-target",
+    environment: "testing",
+    fixtureVersion: "wp-003-v1",
+  });
+  const result = await executeEphemeralLifecycle(plan, async (command, args) => {
+    if (command === "supabase" && args[0] === "status") {
+      return { stdout: 'API_URL="http://127.0.0.1:54321"\nSERVICE_ROLE_KEY="synthetic"\n', stderr: "" };
+    }
+  }, {
+    target: { root: "/tmp/wp003-smoke-timeout", projectId: "wp003-smoke-timeout", apiPort: 54321, dbPort: 54322 },
+    request: async (_input, init) => new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason ?? new Error("aborted")), { once: true });
+    }),
+  });
+  assert.equal(result.state, "residual");
+  assert.equal(result.cleanupResult, "cleaned");
+  assert.equal(result.smokeResult, undefined);
+  assert.match(result.error ?? "", /timed out after 5000ms/);
+});
+
+test("ephemeral lifecycle does not report success when cancellation arrives during cleanup", async () => {
+  const plan = createEphemeralPlan({
+    runId: "run-cleanup-cancel",
+    targetFingerprint: "synthetic-testing-target",
+    environment: "testing",
+    fixtureVersion: "wp-003-v1",
+  });
+  const result = await executeEphemeralLifecycle(plan, async (command, args) => {
+    if (command === "supabase" && args[0] === "stop") {
+      process.emit("SIGINT");
+    }
+  }, {
+    target: { root: "/tmp/wp003-cleanup-cancel", projectId: "wp003-cleanup-cancel", apiPort: 54321, dbPort: 54322 },
+    skipSmoke: true,
+  });
+  assert.equal(result.state, "residual");
+  assert.equal(result.cleanupResult, "cleaned");
+  assert.match(result.error ?? "", /interrupted by SIGINT/);
 });
